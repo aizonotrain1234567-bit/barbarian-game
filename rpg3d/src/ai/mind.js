@@ -44,7 +44,7 @@ export function perceive(w, me, ev) {
     else if (ev.betray) { adjust(me, A.id, { trust: -.3 }); val = -.5; sal = isHuman(me) ? .4 : 0; trig = 'cruelty'; }
   } else if (ev.type === 'speech' || ev.type === 'gesture') {
     const f = ev.interp.feats, heard = self || !X;
-    const n = (me.mind.novelty[ev.interp.act ?? ev.type] = (me.mind.novelty[ev.interp.act ?? ev.type] ?? 0) + 1);
+    const nk = ev.interp.act ?? ev.interp.topic ?? ev.type, n = (me.mind.novelty[nk] = (me.mind.novelty[nk] ?? 0) + 1);
     nov = 1 / Math.sqrt(n);
     if (heard) {
       const c = me.canSpeak || ev.type === 'gesture' ? 1 : .25; // 獣に言葉は届きにくいが、声色と態度は伝わる

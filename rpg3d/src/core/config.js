@@ -33,6 +33,9 @@ export const TUNING = {
   PORTAL_CHANNEL: 6,
   DEATH_GOLD_LOSS: 0.3,
   DEATH_HOURS: 4,
+  BOSS_WOUND: 0.5,   // 倒れて挑み直すとき、ボスに与えた傷のうち残る割合
+  LEARN_STEP: 0.1,   // 見切り：倒された相手の種から受けるダメージが1回ごとに減る
+  LEARN_MAX: 5,      // 〃 最大回数（−50%）。その種を倒すと0に戻る
   COMPANION_CAP: 2,
   PLAYER: {
     hp: 110, atk: 14, def: 4, spd: 6.4, crit: 0.06,

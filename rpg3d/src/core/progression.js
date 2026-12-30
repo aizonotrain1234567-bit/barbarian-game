@@ -62,7 +62,7 @@ export function rewardKill(w, m) {
   const ok = share >= TUNING.CONTRIB_THRESHOLD;
   const b = (p.bestiary[m.species] ??= { kills: 0, first: false, seen: true });
   if (ok) {
-    b.kills++;
+    b.kills++; b.learn = 0;
     if (!b.first) { b.first = true; gainExp(w, SPEC.speciesExp(sp.grade, sp.boss), `${sp.name} 初討伐`); }
     const gold = Math.round(w.rng.range(sp.gold[0], sp.gold[1]) * (1 + (p.mods.gold ?? 0)) * Math.min(1, share + .3));
     p.gold += gold; w.fx({ type: 'gold', v: gold, x: m.x, z: m.z });

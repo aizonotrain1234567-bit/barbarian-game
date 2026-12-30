@@ -27,6 +27,7 @@ export function dealDamage(w, src, tgt, raw, o = {}) {
     v *= .92 + w.rng() * .16;
     if (src && w.rng() < (src.crit ?? .04)) { crit = true; v *= 1.7 + (src.mods?.critDmg ?? 0); }
   }
+  if (tgt.kind === 'player' && own?.species) v *= 1 - TUNING.LEARN_STEP * (tgt.bestiary[own.species]?.learn ?? 0);
   v = Math.max(1, Math.round(v));
   if (tgt.shield) { const a = Math.min(tgt.shield.v, v); tgt.shield.v -= a; v -= a; if (tgt.shield.v <= 0) tgt.shield = null; }
   const real = Math.min(v, tgt.hp);
@@ -181,6 +182,15 @@ export function addZone(w, src, x, z, fx, atk) {
   w.zones.push({ id: w.nid('z'), src: src.id, x, z, r: fx.radius, t: fx.dur, dur: fx.dur, mult: fx.mult, atk, status: fx.status, tick: 0, floor: src.floor, kind: fx.status?.type ?? 'burn' });
 }
 
+/** 大きな相手が人に重なったら、足元から押し出す（真上に着地しても居座らせない）。動くのは魔物側だけ */
+export function unstack(w, e, dt) {
+  for (const t of w.near(e.x, e.z, e.r + 1.5)) {
+    if (t === e || t.kind === 'monster' || t.dead) continue;
+    const d = dist(e, t), need = e.r + (t.r ?? .45); if (d >= need) continue;
+    const a = d > .05 ? Math.atan2(e.x - t.x, e.z - t.z) : (e.yaw ?? 0) + Math.PI, s = Math.min(need - d, 7 * dt);
+    e.map.move(e, Math.sin(a) * s, Math.cos(a) * s);
+  }
+}
 export function tickMotion(w, e, dt) {
   if (e.dash) {
     const d = e.dash, step = Math.min(d.left, d.speed * dt);

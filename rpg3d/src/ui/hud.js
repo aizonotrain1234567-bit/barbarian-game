@@ -65,7 +65,7 @@ export class Hud {
     const o = {}, W = R.w, H = R.h; list.forEach((m, i) => {
       const e = this.marks[i] ??= (() => { const a = h('i'), t = h('span'), el = h('div.mark', {}, a, t); this.arrows.append(el); return { el, a, t }; })(); const d = Math.hypot(m.x - w.player.x, m.z - w.player.z); e.el.hidden = d < 7; if (d < 7) return; R.project(m.x, 3.2, m.z, o);
       const mx = Math.min(70, W * .12), top = 90, bot = H - 190; let x = o.x, y = o.y, off = R.v.z >= 1 || x < mx || x > W - mx || y < top || y > bot; if (off) { const a = Math.atan2(m.x - w.player.x, m.z - w.player.z) - R.yaw, ux = -Math.sin(a), uy = -Math.cos(a), cx = W / 2, cy = (top + bot) / 2, k = Math.min((W / 2 - mx) / Math.max(1e-3, Math.abs(ux)), (bot - top) / 2 / Math.max(1e-3, Math.abs(uy))); x = cx + ux * k; y = cy + uy * k; e.a.style.transform = `rotate(${Math.atan2(uy, ux) * 57.3 + 90}deg)`; } else e.a.style.transform = 'rotate(180deg)';
-      cls(e.el, 'off', off); cls(e.el, 'npc', m.kind === 'ally'); e.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; set(e.t, m.vague ? m.name : `${m.name} ${Math.round(d)}m`);
+      if (W > 620 && x > W - 240 && y < 330) y = 330; cls(e.el, 'off', off); cls(e.el, 'npc', m.kind === 'ally'); e.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; set(e.t, m.vague ? m.name : `${m.name} ${Math.round(d)}m`);
     }); for (let i = list.length; i < this.marks.length; i++) this.marks[i].el.hidden = true;
   }
 }

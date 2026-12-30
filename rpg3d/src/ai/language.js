@@ -2,6 +2,7 @@
 // 外部AI接続時は原文もそのまま渡すため、ここは「APIなしでも破綻しない」ための層。
 import { SPECIES } from '../data/species.js';
 import { clamp } from '../core/rng.js';
+import { topicOf } from './topics.js';
 
 const LEX = {
   threat: /殺(す|して?や|され|るぞ)|ぶっ(殺|飛ば|つぶ|潰)|倒す(ぞ|から)|覚悟|命は?ない|ただじゃ|痛い目|斬(る|って)|八つ裂き|皆殺し|後悔させ|脅|剣を(突き|向け)|睨|威嚇|雄叫び|吠え|\b(kill|die|destroy)\b/i,
@@ -39,11 +40,14 @@ const ACTS = [
   ['bow', /土下座|ひざまず|跪|平伏|頭を下げ|お辞儀/, { submit: .7, odd: .2 }],
   ['disarm', /(武器|剣|斧)を(捨|収|納|下ろ|置|鞘)|丸腰|両手を(上|挙)/, { truce: .8 }],
   ['rest', /寝(る|転|そべ|た)|眠|座(る|り|って)|昼寝/, { odd: .6, calm: .3 }],
-  ['cry', /泣|涙/, { odd: .4, submit: .3 }],
+  ['cry', /泣|涙/, { odd: .4, calm: .4, submit: .2 }],
   ['laugh', /笑|にやり|ニヤ/, { odd: .45 }],
   ['pray', /祈|拝/, { odd: .5, calm: .2 }],
   ['pet', /撫で|なで|触(る|れ)|抱(き|く)|頭を撫/, { odd: .6, calm: .4, help: .15 }],
-  ['menace', /剣を(突き|向け)|睨|威嚇|雄叫び|吠え|叫|地面を(叩|殴|蹴)|石を投げ|唾/, { threat: .7 }],
+  ['menace', /剣を(突き|向け)|睨|威嚇|雄叫び|吠え|叫|地面を(叩|殴|蹴)|石を(投げ|ぶつけ)|投げつけ|唾/, { threat: .7 }],
+  ['fire', /火を(つけ|放)|燃や|放火|松明/, { threat: .4, odd: .2 }],
+  ['dig', /掘/, { odd: .6, calm: .25 }],
+  ['love', /ウインク|投げキ|ハグ|手を握/, { odd: .5, calm: .3 }],
   ['imitate', /真似|鳴き(声|まね)|四つん這い|同じ動き/, { odd: .9, calm: .25 }],
 ];
 const NEG = /(殺|攻撃|倒|斬|傷つけ|戦|襲)[^。！!、]{0,4}(さない|しない|わない|らない|けない|せない|いません|しません|さん(から|よ)|ないで|ない(から|よ|ぞ)?|つもりはない|気はない)/;
@@ -56,6 +60,8 @@ export function interpret(text, { act = false, names = {} } = {}) {
   const add = (k, v) => { feats[k] = clamp((feats[k] ?? 0) + v); };
   const neg = NEG.test(raw);
   for (const k in LEX) if (LEX[k].test(raw)) add(k, .75);
+  const tp = topicOf(raw), topic = tp?.[0] ?? null; if (tp) for (const k in tp[2]) add(k, tp[2][k]);
+  if (topic === 'loss' || topic === 'why' || topic === 'regret') delete feats.threat;
   if (neg) { delete feats.threat; if (!feats.submit) add('truce', .8); }
   if (feats.submit && /殺さないで/.test(raw)) delete feats.truce;
   let doing = null;
@@ -63,6 +69,7 @@ export function interpret(text, { act = false, names = {} } = {}) {
   if (isAct && !doing) { doing = 'gesture'; add('odd', .7); }
   let command = null;
   if (!isAct && !(neg && !/ついて|一緒/.test(raw))) for (const [id, re] of COMMANDS) if (re.test(raw)) { command = id; break; }
+  if (['loss', 'why', 'regret', 'divine'].includes(topic) || topic === 'distract' && !/どこ/.test(raw)) command = null;
   if (command === 'attack' && feats.threat && !feats.ally) command = null;
   if (command === 'flee') delete feats.threat;
   if (command === 'leave' && !feats.threat) add('threat', .3);
@@ -73,11 +80,11 @@ export function interpret(text, { act = false, names = {} } = {}) {
   const known = Object.keys(feats).some((k) => k !== 'ask') || command || mention || (feats.ask && raw.length < 40);
   if (!known) add('odd', .55);
   if (/[!！]{1,}/.test(raw)) add('loud', .5);
-  return { text: raw, feats, command, act: doing, mention, unknown: !known };
+  return { text: raw, feats, command, act: doing, topic, mention, unknown: !known };
 }
 /** 言及解決用の名前表 */
 export function nameTable(w) {
-  const t = { ボス: { kind: 'boss' }, ポータル: { kind: 'poi', id: 'portal' }, 封印碑: { kind: 'seal' }, 封印: { kind: 'seal' }, 野営地: { kind: 'poi', id: 'camp' }, 焚き火: { kind: 'poi', id: 'camp' }, 宝: { kind: 'chest' }, 兄: { kind: 'topic', id: 'brother' }, 魂: { kind: 'topic', id: 'soul' }, 金: { kind: 'topic', id: 'gold' } };
+  const t = { ボス: { kind: 'boss' }, 王の: { kind: 'boss' }, 女王: { kind: 'boss' }, ポータル: { kind: 'poi', id: 'portal' }, 封印碑: { kind: 'seal' }, 封印: { kind: 'seal' }, 野営地: { kind: 'poi', id: 'camp' }, 焚き火: { kind: 'poi', id: 'camp' }, 宝: { kind: 'chest' }, 兄: { kind: 'topic', id: 'brother' }, 魂: { kind: 'topic', id: 'soul' }, 金: { kind: 'topic', id: 'gold' } };
   for (const s of Object.values(SPECIES)) if (s.floor === w.player.floor) { t[s.name] = { kind: 'species', id: s.id }; if (s.boss) t[s.name.replace(/^.*(ガズ|アラクネ|ヴァルガ)$/, '$1')] = { kind: 'species', id: s.id }; }
   t.狼 ??= { kind: 'species', id: 'graywolf' }; t.スライム ??= { kind: 'species', id: 'slime' }; t.ゴブリン ??= { kind: 'species', id: 'goblin' }; t.猪 ??= { kind: 'species', id: 'boar' }; t.ウサギ ??= { kind: 'species', id: 'hornrabbit' };
   t.蜘蛛 ??= { kind: 'species', id: 'webspider' }; t.トロル ??= { kind: 'species', id: 'troll' }; t.竜 ??= { kind: 'species', id: 'flamedragon' }; t.オーク ??= { kind: 'species', id: 'orcwarrior' };
@@ -96,7 +103,7 @@ const L = {
   ally: { gob: ['ヒヒ、いいぜ。{foe}相手なら手を組んでやる', 'お前といた方が長生きできそうだ'], lord: ['よかろう。ひととき、力を貸してやる'], war: ['その剣に応えよう。共に戦う', '借りは戦で返す。背中は任せろ'], troll: ['オマエ、トモダチ。イッショ'], ghost: ['……ともに……ゆこう……'], fairy: ['わーい、冒険だね！　ついてくよ！'], rina: ['乗った！　一緒に行こう'], kai: ['分け前はもらうぜ。組んでやる'], bold: ['うむ、共に行こう。前は俺が受ける'], soft: ['わ、わかりました。ご一緒します'] },
   truce: { gob: ['チッ……今日は見逃してやる', 'わ、わかった。もう戦わねえ'], lord: ['……興が削がれた。去るがよい'], war: ['武器を収める者は斬らぬ。行け', '承知した。争いはここまでだ'], troll: ['ワカッタ。ケンカ、オワリ'], ghost: ['……よい……去れ……'], fairy: ['ほんと？　じゃあ仲直りね！'], rina: ['……わかった。剣は下ろすよ'], kai: ['ま、争っても儲からねえしな'], bold: ['分かってくれればいい'], soft: ['よかった……本当に、よかったです'] },
   refuse: { gob: ['ギャハハ、誰が信じるか！'], lord: ['笑止。その程度で我が心は動かぬ'], war: ['断る。言葉ではなく剣で語れ'], troll: ['イヤダ'], ghost: ['……否……'], fairy: ['やーだよー'], rina: ['悪いけど、それは聞けない'], kai: ['タダじゃ動かねえよ'], bold: ['すまんが、それはできん'], soft: ['ごめんなさい、それはできません'] },
-  demand: { gob: ['助かりたきゃ有り金置いてけ！　{gold}Gだ！'], lord: ['命が惜しくば、{gold}Gを捧げよ'], war: ['通りたくば{gold}G置いていけ'], troll: ['ナニカ、クレ。{gold}G'], ghost: ['……供物を……{gold}G……'], fairy: ['{gold}Gくれたら許してあげる♪'], rina: ['迷惑料、{gold}G。払ってよね'], kai: ['見逃し料、{gold}Gってとこだな'], bold: ['償いに{gold}G払ってもらおう'], soft: ['あの、{gold}Gお願いします……'] },
+  demand: { gob: ['助かりたきゃ有り金置いてけ！　{gold}Gだ！', 'ヒヒ、口より財布を開けな。{gold}Gで手を打ってやる', '{gold}Gよこしな。そしたら聞いてやるよ'], lord: ['命が惜しくば、{gold}Gを捧げよ'], war: ['通りたくば{gold}G置いていけ'], troll: ['ナニカ、クレ。{gold}G'], ghost: ['……供物を……{gold}G……'], fairy: ['{gold}Gくれたら許してあげる♪'], rina: ['迷惑料、{gold}G。払ってよね'], kai: ['見逃し料、{gold}Gってとこだな'], bold: ['償いに{gold}G払ってもらおう'], soft: ['あの、{gold}Gお願いします……'] },
   give: { gob: ['こ、これをやるから勘弁しろ！'], lord: ['受け取れ。これで手打ちだ'], war: ['これを受け取れ。借りは返す'], troll: ['コレ、ヤル'], ghost: ['……これを……'], fairy: ['これあげる！'], rina: ['ほら、これ使って'], kai: ['……今回だけだぞ'], bold: ['持っていけ、役に立つ'], soft: ['よかったら、これを使ってください'] },
   protect: { gob: ['こいつは俺の獲物……いや、仲間だ！'], lord: ['我が庇護の下にある者に触れるな'], war: ['下がれ、私が受ける！'], troll: ['マモル！'], ghost: ['……守る……'], fairy: ['いじめちゃだめー！'], rina: ['あたしの後ろに！'], kai: ['ちっ、世話が焼ける！'], bold: ['任せろ、俺が盾になる！'], soft: ['私が、守ります！'] },
   heal: { soft: ['動かないで。すぐ治します', '大丈夫、傷は浅いです'], rina: ['薬、使って！'], bold: ['ほら、飲め'], kai: ['貸しにしとくぜ'], war: ['手当てをする。じっとしていろ'], gob: ['ほらよ、死なれちゃ困る'], fairy: ['いたいのいたいの、とんでけー'], lord: ['癒してやろう'] },

@@ -4,7 +4,7 @@ import { SPECIES } from '../data/species.js';
 import { ADVENTURERS, ITEMS, TOWNSFOLK } from '../data/npcs.js';
 import { GameMap } from './map.js';
 import { angDiff, clamp, dist, mulberry32, yawTo } from './rng.js';
-import { applyStatus, cast, dealDamage, heal, stat, tickMotion, tickProjectiles, tickStatus } from './combat.js';
+import { applyStatus, cast, dealDamage, heal, stat, tickMotion, tickProjectiles, tickStatus, unstack } from './combat.js';
 import { contributionShare, derive, rewardKill, tickPending } from './progression.js';
 import { activateSeal, floorClosed, newMonth, openPortal, sealsDone, sealsNeeded, skipTime, tickSeason, usePortal, elapsedDays } from './season.js';
 import { adjust, canStrike, isHostile, isHuman, setStance, spec, stanceOf, surrendered, tribeMood } from './relations.js';
@@ -205,6 +205,7 @@ export class World {
     const p = this.player; p.dead = true; p.hp = 0; p.deadAt = this.time; this.stats.deaths++; this.channel = null;
     this.fx({ type: 'playerDeath', by: killer?.name ?? '毒' });
     this.log(`${killer ? killer.name + 'に' : ''}倒された…`, 'warn');
+    if (killer?.species && SPECIES[killer.species]) { const b = (p.bestiary[killer.species] ??= { kills: 0, first: false, seen: true }); b.learn = Math.min(TUNING.LEARN_MAX, (b.learn ?? 0) + 1); this.log(`${killer.name}の動きを見切り始めた（受けるダメージ −${Math.round(b.learn * TUNING.LEARN_STEP * 100)}%）`, 'good'); }
   }
   /** 戦闘不能 → 同じ階層の入口で復帰（街へは戻れない。閉鎖時のみ帰還という確定仕様を守る） */
   respawn() {
@@ -212,7 +213,12 @@ export class World {
     const lost = Math.round(p.gold * TUNING.DEATH_GOLD_LOSS), f = p.floor;
     p.gold -= lost; p.dead = false; p.hp = p.maxHp * .7; p.stamina = 100; p.st = {}; p.shield = null; p.inv = 2; p.foes = {}; p.sheathed = false;
     skipTime(this, f > 0 ? TUNING.DEATH_HOURS * HOUR() : 0);
-    if (p.floor === f) this.enterFloor(f, f ? 'entry' : 'square');
+    const boss = this.ents.find((e) => e.boss && !e.dead), wound = boss ? (1 - boss.hp / boss.maxHp) * TUNING.BOSS_WOUND : 0;
+    if (p.floor === f) {
+      this.enterFloor(f, f ? 'entry' : 'square');
+      const b = wound > .02 && this.ents.find((e) => e.boss && !e.dead && e.species === boss.species);
+      if (b) { b.woundCap = 1 - wound; b.hp = b.maxHp * b.woundCap; for (const k in boss.contrib) b.contrib[k] = boss.contrib[k] * TUNING.BOSS_WOUND; this.log(`${b.name}の傷は癒えきっていない（残り${Math.round(b.hp / b.maxHp * 100)}%）`, 'good'); }
+    }
     this.log(`入口で目を覚ました（所持金 −${lost}G${f ? '、4時間経過' : ''}）`, 'warn');
   }
 
@@ -233,6 +239,7 @@ export class World {
       if (e.kind === 'monster' && far > 55 && this.time - Math.max(e.hurtAt, e.fightAt ?? -99) > 4 && !e.plan) { e.sleep = (e.sleep ?? this.rng()) + dt; if (e.sleep < .5) continue; d = Math.min(e.sleep, .5); e.sleep = 0; }
       tickStatus(this, e, d); if (e.dead) continue;
       if (tickMotion(this, e, d)) continue;
+      if (e.kind === 'monster') unstack(this, e, d);
       if (e.kind === 'monster') tickMonster(this, e, d); else if (e.kind === 'npc') tickNpc(this, e, d); else this.#tickSpirit(e, d);
       if (this.player.dead || p.floor !== e.floor && e.kind !== 'npc') break;
     }

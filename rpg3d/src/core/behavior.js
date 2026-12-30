@@ -50,7 +50,7 @@ export function tickMonster(w, m, dt) {
     if (h) { const a = yawTo(h, m); w.steer(m, m.x + Math.sin(a) * 6, m.z + Math.cos(a) * 6, stat(m, 'spd') * .85, dt); m.wander = null; return; }
   }
   if (sp.eats && !m.hungry && w.rng() < dt * .008) m.hungry = true;
-  if (w.time - (m.hurtAt ?? -99) > 9) heal(w, null, m, m.maxHp * (m.goHome || m.boss ? .08 : .012) * dt, true);
+  if (w.time - (m.hurtAt ?? -99) > 9 && m.hp < m.maxHp * (m.woundCap ?? 1)) heal(w, null, m, m.maxHp * (m.goHome || m.boss ? .08 : .012) * dt, true);
   wander(w, m, m.home, m.goHome ? 0 : 7, dt);
   if (m.goHome && dist(m, m.home) < 3) m.goHome = false;
 }

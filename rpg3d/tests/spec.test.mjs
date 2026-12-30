@@ -71,3 +71,26 @@ test('セーブ／ロードで進行が保たれる', () => {
   const w = inFloor(), p = w.player; kill(w, 'boar'); dropSoul(w, 'boar'); activateSeal(w, 1, 'seal_a', p); w.npcs[0].mind.rel.player = { trust: .5, fear: 0, anger: 0, debt: 0 }; const d = JSON.parse(JSON.stringify(serialize(w))); const v = new World({ seed: 99 }); assert.ok(restore(v, d));
   assert.equal(v.player.totalExp, 3); assert.equal(v.player.souls[0].species, 'boar'); assert.equal(v.floors[1].seals.seal_a, 'player'); assert.equal(v.player.floor, 1); assert.equal(v.npcs[0].mind.rel.player.trust, .5); for (let i = 0; i < 60; i++) v.step(); assert.equal(restore(new World(), { version: 999 }), false);
 });
+test('層の分離：core / ai / data は描画・入力・UI・ブラウザに依存しない', async () => {
+  const fs = await import('node:fs'); const R = new URL('../src/', import.meta.url);
+  for (const d of ['core', 'ai', 'data']) for (const f of fs.readdirSync(new URL(d, R))) { const s = fs.readFileSync(new URL(`${d}/${f}`, R), 'utf8'); assert.ok(!/from '(three|\.\.\/(render|input|ui)\/)/.test(s), f); assert.ok(!/\b(document|window|localStorage)\./.test(s), f); }
+  for (const f of fs.readdirSync(new URL('input', R))) assert.ok(!/from '/.test(fs.readFileSync(new URL('input/' + f, R), 'utf8')), 'input は独立');
+});
+test('見切り：倒された種からのダメージが減り、上限があり、倒すと戻り、保存される（仮置き）', async () => {
+  const { arena } = await import('../tools/scenarios.mjs'), { dealDamage } = await import('../src/core/combat.js'), { serialize, restore } = await import('../src/core/save.js');
+  const { w, p, ms: [m] } = arena(41, [['goblin', 3]]);
+  const avg = () => { let s = 0; for (let i = 0; i < 200; i++) { p.hp = p.maxHp = 1e6; p.inv = 0; s += dealDamage(w, m, p, 100, {}); } return s / 200; };
+  const a = avg(); for (let i = 0; i < 9; i++) { p.dead = false; p.inv = 0; p.hp = 1; dealDamage(w, m, p, 999, {}); assert.ok(p.dead); } p.dead = false;
+  assert.equal(p.bestiary.goblin.learn, 5); assert.ok(Math.abs(avg() / a - .5) < .06, `比 ${avg() / a}`);
+  for (const n of w.npcs) if (n.floor < 0) n.floor = 0; // arena は他の人物を場外へ退避しているので戻す
+  const w2 = new w.constructor({ seed: 41 }); assert.ok(restore(w2, JSON.parse(JSON.stringify(serialize(w))))); assert.equal(w2.player.bestiary.goblin.learn, 5);
+  p.hp = p.maxHp; dealDamage(w, p, m, 1e6, {}); assert.equal(p.bestiary.goblin.learn, 0);
+});
+test('ボスの傷：倒れて挑み直すと傷と貢献度の半分が残る（仮置き）', () => {
+  const w = inFloor(1), p = w.player, b = w.ents.find((e) => e.boss); b.hp = b.maxHp * .4; b.contrib.player = 200; p.dead = true; w.respawn();
+  const c = w.ents.find((e) => e.boss); assert.notEqual(c, b); assert.ok(Math.abs(c.hp / c.maxHp - .7) < .01); assert.equal(c.contrib.player, 100); assert.equal(w.player.floor, 1);
+  for (let i = 0; i < 30 * 20; i++) { p.hp = p.maxHp; w.step(); } assert.ok(c.hp / c.maxHp < .72, `歩いて戻る間に全快しない ${c.hp / c.maxHp}`);
+});
+test('大型の魔物がプレイヤーの真上に居座らない（跳びかかりの着地後）', async () => {
+  const { arena } = await import('../tools/scenarios.mjs'); for (const s of ['goblinking', 'flamedragon']) { const { w, p, ms: [m] } = arena(3, [[s, 5]]); m.x = p.x; m.z = p.z; let n = 0; for (let i = 0; i < 20; i++) { p.hp = p.maxHp = 1e6; w.step(1 / 30, { mx: 0, mz: 0 }); n = Math.hypot(m.x - p.x, m.z - p.z); } assert.ok(n > (m.r + p.r) * .8, `${s} ${n}`); }
+});

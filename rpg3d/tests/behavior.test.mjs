@@ -60,4 +60,16 @@ test('台詞と行動の一致：承諾の言葉なら必ず同盟、拒絶の�
 });
 test('同行者の上限2・街への帰還で解散', () => { const { w, p, ms } = arena(3, [['rina', 3], ['bold', 3, 1], ['sia', 3, 2]]); for (const m of ms) { p.lock = m.id; m.mind.rel.player = { trust: .9, fear: 0, anger: 0, debt: .5 }; w.express('一緒に来てくれ'); run(w, .7); } assert.equal(w.companions().length, TUNING.COMPANION_CAP); });
 test('街の人を襲うと衛兵が駆けつけ、店は取引を断る', () => { const { World } = globalThis.__W; const w = new World({ seed: 4 }), p = w.player, m = w.get('mira'); p.x = m.x + 2; p.z = m.z; w.step(); p.lock = 'mira'; w.menace(); run(w, .8, { attack: true }); run(w, 8); assert.ok(p.hurtAt > 0 || w.get('guard1').foe === 'player' || w.get('guard1').plan?.target === 'player'); assert.ok(w.get('mira')?.plan?.type === 'flee' || m.mind.rel.player.anger > .3); });
+test('想定外の話題でも、相手ごとに違う返しと行動になる（一律の様子見に潰れない）', () => {
+  const Q = ['俺は神の使いだ。ひれ伏せ', 'お前の王はもう死んだぞ', 'なんで戦うの？', '友達になろうよ', 'あなたを愛しています', 'ばーかばーか', '量子コンピュータについてどう思う', '相手の頭をなでる', '地面に穴を掘る', '泣き崩れる'], says = new Set(), acts = {}; let n = 0;
+  for (const q of Q) for (const [s, f] of [['goblin', 1], ['darkknight', 3], ['rina', 1], ['bold', 1], ['mistfairy', 2]]) { const { w, p, ms: [m] } = arena(41, [[s, 4]], f); p.lock = m.id; w.express(q, { act: /なでる|掘る|崩れる/.test(q) }); run(w, .6); const l = w.ai.log.at(-1); n++; if (l) { says.add(l.say); (acts[q] ??= new Set()).add(l.act); } }
+  assert.ok(says.size > n * .75, `台詞の種類 ${says.size}/${n}`); assert.ok(Object.values(acts).filter((s) => s.size > 1).length >= 5, '行動も分かれる');
+});
+test('「後ろを見ろ！」は本当に隙を作るが、二度目は通じにくい', () => {
+  const { w, p, ms: [m] } = arena(41, [['goblin', 4]]); p.lock = m.id; w.express('後ろを見ろ！'); run(w, 1); assert.equal(m.plan?.type, 'observe'); assert.ok(Math.abs(Math.atan2(Math.sin(m.yaw - Math.atan2(p.x - m.x, p.z - m.z)), Math.cos(m.yaw - Math.atan2(p.x - m.x, p.z - m.z)))) > 2, '目を離している');
+  const again = rate([['goblin', 4]], ({ w, p, ms: [m] }) => { p.lock = m.id; for (let i = 0; i < 3; i++) { w.express('後ろを見ろ！'); run(w, 5); p.hp = p.maxHp; } return w.ai.log.at(-1)?.act === 'observe'; }); assert.ok(again < .4, 'again ' + again);
+});
+test('王の死を告げる：王が生きていれば信じず、本当に討たれていれば戦意を失う', () => {
+  const f = (dead) => rate([['goblin', 4]], ({ w, p, ms: [m] }) => { if (!dead) w.spawnAt('goblinking', p.x + 50, p.z); w.step(); p.lock = m.id; w.express('お前の王はもう死んだぞ'); run(w, .6); return ['flee', 'surrender', 'truce', 'leave'].includes(m.plan?.type); }); const a = f(false), b = f(true); assert.ok(b > .7 && b > a + .3, `生存${a} 討伐後${b}`);
+});
 globalThis.__W = await import('../src/core/world.js');

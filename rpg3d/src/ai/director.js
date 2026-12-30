@@ -121,7 +121,7 @@ export function playerExpress(w, text, { act = false, target = null } = {}) {
   const hear = w.near(p.x, p.z, R).filter((e) => e.mind && !e.dead && !e.down && dist(e, p) <= R).sort((a, b) => dist(a, p) - dist(b, p));
   const X = (named && hear.includes(named) ? named : null) ?? (aim && hear.includes(aim) ? aim : null);
   const ev = { type: isAct ? 'gesture' : 'speech', actor: p, target: X, x: p.x, z: p.z, radius: R, interp: it, tags: it.feats };
-  w.percept(ev, { feats: it.feats, command: it.command, act: it.act, mention: it.mention, text, unknown: it.unknown });
+  w.percept(ev, { feats: it.feats, command: it.command, act: it.act, mention: it.mention, text, topic: it.topic, unknown: it.unknown });
   return { interp: it, heard: hear.length, target: X };
 }
 export { rel };

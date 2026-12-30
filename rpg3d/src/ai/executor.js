@@ -128,6 +128,7 @@ export function runPlan(w, me, dt) {
       w.fx({ type: 'aura', id: t.id, kind: 'heal' }); if (t.mind) w.percept({ type: 'heal', actor: me, target: t, x: t.x, z: t.z, radius: 10, tags: { help: .5 } });
       endPlan(w, me); return true;
     case 'threaten': case 'observe': case 'talk': case 'trade':
+      if (p.type === 'observe' && p.trig?.topic === 'distract' && w.time - p.at < 2.6) { me.yaw = Math.atan2(me.x - t.x, me.z - t.z); return true; } // 本当に目を離す＝逃げる・仕掛ける隙になる
       face(me, t);
       if (p.type === 'observe' && d > 4.5) w.steer(me, t.x, t.z, spd * .35, dt);
       if (p.type === 'trade' && !p.done) { p.done = true; w.fx({ type: 'openShop', id: me.id }); }
