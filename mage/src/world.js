@@ -18,7 +18,7 @@ export class World {
     for (const [x, z] of [[-5, 13], [0, 16], [5, 13]]) this.foe('dummy', x, z); for (const [x, z] of [[26, 24], [30, 18], [34, 28]]) this.foe('beast', x, z); this.foe('giant', 8, 66);
   }
   e(k, o = {}) { this.ev.push({ k, ...o }); if (this.ev.length > 400) this.ev.shift(); }
-  rock(x, y, z, r, o = {}) { if (this.rocks.length >= MAX_ROCKS) { let i = this.rocks.findIndex((k) => !k.held && !k.stuck && !k.wild); if (i < 0) i = this.rocks.findIndex((k) => !k.held && !k.stuck); if (i >= 0) this.rocks.splice(i, 1); } const k = { id: this.id++, x, y, z, vx: 0, vy: 0, vz: 0, r, held: 0, stuck: 0, shot: null, sleep: false, age: 0, sx: this.rnd() * 6, spin: 0, hot: 0, ...o }; this.rocks.push(k); return k; }
+  rock(x, y, z, r, o = {}) { if (this.rocks.length >= MAX_ROCKS) { let i = this.rocks.findIndex((k) => !k.held && !k.stuck && !k.wild); if (i < 0) i = this.rocks.findIndex((k) => !k.held && !k.stuck); this.rocks.splice(max(0, i), 1)[0].gone = true; } const k = { id: this.id++, x, y, z, vx: 0, vy: 0, vz: 0, r, held: 0, stuck: 0, shot: null, sleep: false, age: 0, sx: this.rnd() * 6, spin: 0, hot: 0, ...o }; this.rocks.push(k); return k; }
   foe(kind, x, z) { const K = KIND[kind], f = { id: this.id++, kind, ...K, max: K.hp, x, z, y: ground(x, z), hx: x, hz: z, vx: 0, vy: 0, vz: 0, yaw: PI, stuckM: 0, stuckN: 0, hard: 0, stun: 0, atk: 0, cd: 1, awake: false, dead: 0, hit: 0 }; this.foes.push(f); return f; }
   live() { return this.foes.filter((f) => !f.dead); }
   /** 照準。画面中央に近い敵を優先し、いなければ視線の先の地面 */
