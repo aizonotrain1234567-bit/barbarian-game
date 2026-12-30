@@ -1,0 +1,4 @@
+// 1ファイル版 dist/index.html を作る： node tools/build.mjs
+import { build } from 'esbuild'; import { mkdir, readFile, writeFile } from 'node:fs/promises'; import { fileURLToPath } from 'node:url';
+const D = fileURLToPath(new URL('..', import.meta.url)), js = (await build({ entryPoints: [D + 'src/app.js'], bundle: true, minify: true, format: 'iife', target: 'es2022', charset: 'utf8', write: false, legalComments: 'none' })).outputFiles[0].text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), css = await readFile(D + 'src/style.css', 'utf8');
+const html = (await readFile(D + 'index.html', 'utf8')).replace('<link rel="stylesheet" href="src/style.css">', () => `<style>${css}</style>`).replace('<script type="module" src="src/app.js"></script>', () => `<!-- three.js (MIT) https://threejs.org/ --><script>${js}</script>`); await mkdir(D + 'dist', { recursive: true }); await writeFile(D + 'dist/index.html', html); console.log((html.length / 1024).toFixed(0) + 'KB');
