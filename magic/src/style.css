@@ -25,3 +25,5 @@ button{font:700 16px/1.2 inherit;font-family:inherit;color:#2b1622;background:#f
 .booked #bar{left:12px;transform:none;width:calc(100vw - min(560px,100vw) - 24px)}.booked .slot{flex:1;width:auto}.booked #me{bottom:96px}.booked #keys,.booked #map{visibility:hidden}.tag.talk{font-size:17px;line-height:1.5;max-width:320px}
 .tag.talk{z-index:2}.booked .tag{visibility:hidden}.booked #note{left:12px;bottom:140px;transform:none;max-width:calc(100vw - min(560px,100vw) - 60px)}
 @media(max-width:1180px){#note{bottom:138px}}#keys,.tag{font-size:15px}#keys{background:rgba(43,22,34,.5);padding:3px 9px;border-radius:3px}.tag{text-shadow:0 0 4px #2b1622,0 0 4px #2b1622,0 1px 2px #2b1622}.tag.talk{text-shadow:none}
+#banner.low{top:84px}#banner.low b{font-size:28px}#banner.low #byomi{display:none}#banner.low span:not(:empty){font-size:16px}
+#bmiss:not(:empty){background:rgba(43,22,34,.92);color:#ffe0c8;font-weight:700}
