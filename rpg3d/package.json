@@ -1,0 +1,19 @@
+{
+  "name": "barbarian-rpg3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BARBARIAN 3D RPG — 街＋第一〜第三階層",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/",
+    "playtest": "node tools/playtest.mjs",
+    "bench": "node tools/bench.mjs",
+    "e2e": "node tools/e2e.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}
