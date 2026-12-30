@@ -7,7 +7,8 @@ import { SPECIES } from '../data/species.js';
 const C = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export function scoreOptions(S) {
-  const { actor: A, state: Q, trigger: G } = S, T = A.traits, E = A.emotion, F = G.feats ?? {};
+  const { actor: A, state: Q, trigger: G } = S, T = A.traits, E = A.emotion, F = { ...(G.feats ?? {}) };
+  if (G.nov < 1) for (const k of ['odd', 'calm', 'truce', 'greet']) if (F[k]) F[k] *= G.nov * G.nov; // 同じ手は二度三度と通じない
   const P = Object.fromEntries(S.people.map((p) => [p.id, p])), foes = S.people.filter((p) => p.relation === 'foe');
   const mem = (type, actor) => S.memories.filter((m) => m.type === type && (!actor || m.actor === actor)).reduce((s, m) => s + Math.min(3, m.n), 0);
   const D = Q.danger, hurt = 1 - A.hp, cur = Q.plan;
@@ -22,29 +23,29 @@ export function scoreOptions(S) {
     const isBy = o.target === G.by;
     switch (o.type) {
       case 'attack':
-        add(.12 + T.aggr * .3, '攻撃的な性格'); add(anger * .55 + E.anger * .25, '怒り'); add((.5 - D) * .55, D < .5 ? '優勢' : '劣勢'); add(-fear * .4, '恐れ');
+        add(.12 + T.aggr * .3, '攻撃的な性格'); add(anger * .55 + E.anger * .25, '怒り'); add((.5 - D) * .55, D < .5 ? '優勢' : '劣勢'); add(-fear * .4, '恐れ'); if (o.ordered) add(.35 + trust * .3 + Math.max(0, (P[G.by]?.trust ?? 0)) * .4, '頼まれた相手');
         add(-Math.max(0, trust) * 1.1 - debt * .6, '信頼・恩がある'); if (p.relation !== 'foe') add(-.35, '敵ではない');
         if (p.yielding) add(-.15 - T.honor * .5 - T.kind * .4, '相手は降伏している');
-        if (bound) add(-.35 - T.honor * .4, '約束がある'); if (Q.cornered) add(.4, '逃げ場がない');
+        if (bound) add(-.35 - T.honor * .4, '約束がある'); if (Q.cornered) add(.4, '逃げ場がない'); if (p.relation === 'foe') add(T.brave * T.honor * .38, '誇り');
         if (p.sheathed && p.hp > 0) add(-.12 - T.honor * .3 - T.kind * .12, '相手は武器を収めている');
         if (['betrayed', 'provoked', 'murder', 'robbed', 'kin_attacked'].includes(G.type) && isBy) add(.4, '許せない');
         if (G.type === 'ally_died' && isBy) add(.15 + T.loyal * .2, '仲間の仇');
         if (G.type === 'demand_refused' && isBy) add(.45, '要求を断られた');
         if (F.insult && isBy) add(.25 * T.brave + .1, '侮辱された'); if (F.threat && isBy) add(.3 * T.brave - .15, '脅された');
-        if (F.truce && isBy) add(-.25 * lang - T.honor * .1, '停戦の申し出'); if (F.submit && isBy) add(-.2 * lang - T.kind * .2, '命乞い'); if (F.calm && isBy) add(-.2, '敵意が見えない');
+        if (F.truce && isBy) add(-.25 * lang - T.honor * .1, '停戦の申し出'); if (F.submit && isBy) add(-.2 * lang - T.kind * .2, '命乞い'); if (G.act && G.nov < .75 && isBy) add((1 - G.nov) * .4, 'からかわれている'); if (F.calm && isBy) add(-.2, '敵意が見えない');
         if (F.odd && isBy) add(-.35 * T.curious * E.curiosity * 1.6, '相手の様子が奇妙'); if (A.boss) add(.15, '王の矜持'); if (A.merchant || (A.healer && p.kind !== 'monster')) add(-.3, '戦いは本分でない');
         if (A.kind === 'npc' && p.kind === 'player') add(-.25, '人を襲うのは重罪');
         if (foes.length > 1 && p.id === foes[0].id) add(.05); break;
       case 'pursue': add(.1 + T.aggr * .35, '獲物を追う性分'); add(anger * .5, '怒り'); add(-D * .4 - fear * .4, '深追いは危険'); add(-T.kind * .3 - debt * .5, '見逃してもよい'); break;
       case 'flee':
-        add(D * 1.05 * (1.15 - T.brave * .75), '勝ち目が薄い'); add(fear * .5, '恐怖'); add(hurt * .18, '深手'); if (Q.cornered) add(-.6, '逃げ場がない');
-        if (Q.slower) add(-.14, '相手の方が速い'); if (A.boss) add(-.45, '王の矜持'); if (F.threat && isBy) add(.3 * (1 - T.brave), '脅し');
+        add((D - .44) * 1.9 * (1.15 - T.brave * .75), '勝ち目が薄い'); add(fear * .5, '恐怖'); add(hurt * .18, '深手'); if (Q.cornered) add(-.6, '逃げ場がない');
+        if (Q.slower) add(-.14, '相手の方が速い'); if (A.boss) add(-.45, '王の矜持'); add(-T.honor * T.brave * .42, '誇り'); if (F.threat && isBy) add(.3 * (1 - T.brave), '脅し');
         if (S.people.some((x) => ['ally', 'kin'].includes(x.relation) && x.hp < .4)) add(-T.loyal * .22, '仲間を置いて行けない');
         if (G.command === 'flee' && isBy) add(.25 + trust * .3, '逃げろと言われた'); if (F.warn && isBy) add(.18 + trust * .3 - T.cunning * .1, '警告'); if (!foes.length) add(-.35); if (cur?.type === 'flee') add(.12); if (p && p.relation !== 'foe') add(-Math.max(0, trust)); break;
       case 'surrender':
-        add(D * .85 - .32, '勝ち目がない'); add(hurt * .3, '深手'); add(fear * .3, '恐怖'); if (Q.cornered) add(.3, '逃げ場がない'); if (Q.slower) add(.12, '逃げ切れない');
-        add(-T.brave * .3 - T.aggr * .15, '戦意'); add(-anger * .25, '怒り'); add(mercy * .3, '以前見逃してくれた'); add(-cruel * .4, '無抵抗の者を殺す相手'); if (A.boss) add(-.3, '王の矜持');
-        if (A.hp > .55 && !F.threat) add(-.3); if (F.threat && isBy) add(.28 * lang * (1 - T.brave * .5), '脅し'); if (!A.canSpeak && !A.beast) add(-.25); if (!p || p.relation !== 'foe') add(-.3); break;
+        add(D * 1.25 - .5, '勝ち目がない'); add(hurt * .3, '深手'); add(fear * .3, '恐怖'); if (Q.cornered) add(.3, '逃げ場がない'); if (Q.slower) add(.12, '逃げ切れない');
+        add(-T.brave * .3 - T.aggr * .15 - T.brave * T.honor * .32, '戦意'); add(-anger * .25, '怒り'); add(mercy * .3, '以前見逃してくれた'); add(-cruel * .4, '無抵抗の者を殺す相手'); if (A.boss) add(-.3, '王の矜持');
+        if (A.hp > .55 && !F.threat) add(-.3); if (F.threat && isBy) add(.28 * lang * (1 - T.brave * .5), '脅し'); if (G.command === 'yield' && isBy) add((hurt - .3) * .8 * lang, '降伏を迫られた'); if (!A.canSpeak && !A.beast) add(-.25); if (!p || p.relation !== 'foe') add(-.3); break;
       case 'call': add(.05 + D * .45, '一人では厳しい'); add(T.loyal * .2, '仲間への信頼'); if (['ally_died', 'provoked', 'murder', 'robbed', 'kin_attacked', 'betrayed'].includes(G.type)) add(.18, '皆に知らせねば'); if (S.memories.some((m) => m.type === 'self_call' && m.ago < 25)) add(-.9); if (!foes.length && !['robbed', 'murder', 'kin_attacked'].includes(G.type)) add(-.6); if (A.boss) add(-.1); break;
       case 'hide': add(D * .5 + T.cunning * .25 - .15, '身を隠して様子を見る'); add(-T.brave * .3); if (G.command === 'hide') add(.35 + trust * .3, '隠れろと言われた'); if (!foes.length && !F.warn) add(-.4); break;
       case 'truce':
@@ -55,7 +56,7 @@ export function scoreOptions(S) {
         if (p.relation !== 'foe' && p.trust >= 0 && !anger) add(-.3); if (p.stance === 'ally') add(-.5); break;
       case 'ally': {
         const shared = foes.filter((f) => f.id !== o.target && (f.attackedBy || f.fighting)).length;
-        add(-.28 + trust * .75 + debt * .55, '信頼・恩'); if (o.asked) add(.3 * lang, '誘われた'); if (o.asked && p.kind === 'player') add(T.kind * .12 + T.curious * .08);
+        add(-.28 + trust * .75 + debt * .55, trust + debt > .2 ? '信頼・恩' : 'まだ信頼が足りない'); if (o.asked) add(.3 * lang, '誘われた'); if (o.asked && p.kind === 'player') add(T.kind * .12 + T.curious * .08);
         if (shared) add(.28 + D * .2, '共通の敵がいる'); add(-anger * .8, '怒り'); add(-cruel * .4, '信用できない'); if (A.kind === 'npc') add(.18, '同じ冒険者'); if (A.boss) add(-.45, '王は従わぬ');
         if (isBy) { add((F.offer ?? 0) * T.greed * .35, '報酬'); add((F.insult ?? 0) * -.4); add((F.threat ?? 0) * (T.brave < .4 ? .12 : -.3), '脅し'); }
         if (o.against && SPECIES[o.against] && A.species && SPECIES[A.species].tribe === SPECIES[o.against].tribe) add(-T.loyal * .9, '同族は討てない'); else if (o.against && o.asked) add(.1, '狙う相手が明確');
@@ -64,12 +65,12 @@ export function scoreOptions(S) {
       }
       case 'protect': add(-.05 + T.loyal * .35 + T.kind * .2, '仲間を守る'); add(-D * .3 * (1 - T.brave), '自分も危ない'); if (p.hp < .4) add(.15, '仲間が瀕死'); if (G.command === 'protect') add(.3, '頼まれた'); if (p.relation === 'ally') add(.15); if (A.healer) add(-.15); break;
       case 'heal': add(.12 + T.kind * .4 + (A.healer ? .25 : -.1), '治療できる'); add((1 - p.hp) * .35, '傷が深い'); if (p.down) add(.35, '倒れている'); if (G.command === 'heal' && isBy) add(.3, '頼まれた'); add(-D * .25); add(trust * .2 - anger * .7); if (p.relation === 'neutral' && p.kind === 'monster') add(-.7); break;
-      case 'give': add(-.12 - T.greed * .35 + T.kind * .1); if (o.gold) { add(D * .55 + fear * .2, '命には代えられない'); if (F.demand && isBy) add(.25 + fear * .3 - T.brave * .2, '要求された'); if (p.relation !== 'foe') add(-.5); if (debt > .3) add(.2, '恩返し'); } else { add(.2 + T.kind * .25 + trust * .4 + debt * .3, '助けたい'); if (p.relation === 'foe') add(-.9); } if (A.boss) add(-.4); break;
+      case 'give': add(-.12 - T.greed * .35 + T.kind * .1); if (o.gold) { add(D * .55 + fear * .2 - T.honor * T.brave * .4, '命には代えられない'); if (F.demand && isBy) add(.25 + fear * .3 - T.brave * .2, '要求された'); if (p.relation !== 'foe') add(-.5); if (debt > .3) add(.2, '恩返し'); } else { add(.2 + T.kind * .25 + trust * .4 + debt * .3, '助けたい'); if (p.relation === 'foe') add(-.9); } if (A.boss) add(-.4); break;
       case 'demand': add(-.2 + T.greed * .42 + T.cunning * .15, '強欲'); add(-T.honor * .35 - T.kind * .25, '良心'); add(-D * .25); if (p.yielding || F.submit || G.type === 'they_yield') add(.4, '相手は弱っている'); if (F.offer && isBy) add(.2, '見返りの話'); if (F.apology) add(.1); if (A.kind === 'npc') add(-.3); if (p.relation !== 'foe') add(-.25); add(-Math.max(0, trust) * .6 - debt); if (['betrayed', 'provoked', 'ally_died'].includes(G.type)) add(-.3); break;
       case 'threaten': add(.06 + T.brave * .15 + T.aggr * .12, '縄張り意識'); add(anger * .25); if (p.relation === 'foe' && Q.inCombat) add(-.3); add(-D * .3 - Math.max(0, trust) * .7); if (['provoked', 'cruelty', 'demand_refused'].includes(G.type)) add(.12, '警告すべき'); if ((F.threat || F.insult || F.demand) && isBy) add(.3 * T.brave, '売り言葉'); if (F.offer || F.praise || F.greet || F.truce) add(-.2); break;
-      case 'observe': add(.12 + E.curiosity * .55 * (.5 + T.curious), '好奇心'); if (G.unknown || G.act === 'gesture') add(.18, '意図が読めない'); if (F.odd && isBy) add(.12, '奇妙な行動'); add(-D * .25 - anger * .4 - fear * .1); if (p.relation === 'foe' && Q.inCombat && !F.odd) add(-.25); if (['ally_died', 'betrayed', 'provoked', 'hp_critical', 'hp_half'].includes(G.type)) add(-.3); if (F.ask || G.command) add(-.1); break;
+      case 'observe': if (isBy) add((G.nov - 1) * .75, '見飽きた'); add(.12 + E.curiosity * .55 * (.5 + T.curious), '好奇心'); if (G.unknown || G.act === 'gesture') add(.18, '意図が読めない'); if (F.odd && isBy) add(.12, '奇妙な行動'); add(-D * .25 - anger * .4 - fear * .1); if (p.relation === 'foe' && Q.inCombat && !F.odd) add(-.25); if (['ally_died', 'betrayed', 'provoked', 'hp_critical', 'hp_half'].includes(G.type)) add(-.3); if (F.ask || G.command) add(-.1); break;
       case 'lead': add(.12 + T.kind * .2 + trust * .5 + debt * .3, '案内してもよい'); add(.25 * lang, '道を尋ねられた'); add((F.offer ?? 0) * T.greed * .3, '報酬'); if (p.relation === 'foe') add(-.35 + T.cunning * .1, '敵に教える義理はない'); add(-anger * .6); if (o.work) add(T.brave * .15); if (A.merchant) add(-.2); break;
-      case 'talk': add(.2 + T.kind * .1); if (isBy && (F.ask || F.greet || F.praise || F.thanks || F.apology)) add(.28, '話しかけられた'); if (G.type === 'addressed' && p.relation !== 'foe') add(.18); if (p.relation === 'foe') add(-.35); if (F.threat || F.demand) add(-.2); add(-anger * .4); break;
+      case 'talk': add(.2 + T.kind * .1); if (isBy && (F.ask || F.greet || F.praise || F.thanks || F.apology)) add(.28, '話しかけられた'); if (G.type === 'addressed' && p.relation !== 'foe') add(.18); if (p.relation === 'foe') add(-.35); if (F.threat || F.demand) add(-.2); add(-anger * .4); if (isBy && (F.ally || F.truce || F.submit || G.command)) add(-.2); break;
       case 'trade': add(.15); if (G.type === 'addressed') add(.15); if (/買|売|商|店|薬|見せ/.test(G.text ?? '')) add(.6, '商売の話'); add(-D); add(-anger); break;
       case 'take': add(.05 + T.greed * .3 + T.curious * .1, '目の前に獲物'); if (o.item === 'meat') add(A.canSpeak ? 0 : .3, '腹が減っている'); if (Q.hungry) add(.15); add(-D * .25 - E.anger * .3); if (A.kind === 'npc') add(-.3); if (/slime|sporecap|rockgolem|wraith/.test(A.species ?? '') && o.item !== 'meat') add(-.4); break;
       case 'leave': add(-.02 + D * .1 + T.kind * .08); if (G.command === 'leave' && isBy) add(.3 + fear * .3 - T.brave * .1, '去れと言われた'); if (['spared', 'paid'].includes(G.type)) add(.3, '見逃された'); if (p.relation === 'foe' && Q.inCombat) add(-.15); add(-anger * .4); if (p.stance === 'ally') add(-.4); break;
@@ -122,15 +123,20 @@ export function decide(S) {
   if (u < .12) return { action: { type: 'none' }, say: '', reason: '気に留めるほどのことではない' };
   const name = (id) => S.people.find((p) => p.id === id)?.name;
   const slots = { prefix: prefix(S, o.type), foe: o.against ? SPECIES[o.against]?.name : S.people.find((p) => p.relation === 'foe' && p.id !== o.target)?.name, gold: o.gold, poi: o.poiName, topic: '', who: A.kind === 'monster' ? '人間' : 'あんた' };
-  let key = o.type;
+  let key = o.type; const target0 = o.target;
   // 頼まれたのに断る場合は、断りの言葉にする
   const asked = G.feats?.ally ? 'ally' : G.feats?.truce || G.feats?.submit ? 'truce' : G.command === 'lead' ? 'lead' : G.command === 'heal' ? 'heal' : null;
   if (['gift', 'healed', 'rescued', 'spared'].includes(G.type) && ['truce', 'observe', 'talk', 'leave'].includes(o.type)) key = 'thanks';
-  else if (asked && REFUSABLE[asked] && ['attack', 'threaten', 'talk', 'observe', 'leave', 'demand'].includes(o.type) && !(asked === 'lead' && o.type === 'talk') && o.type !== 'demand') key = 'refuse';
+  else if (asked && REFUSABLE[asked] && ['attack', 'threaten', 'talk', 'observe', 'leave', 'demand'].includes(o.type) && !(asked === 'lead' && o.type === 'talk') && o.type !== 'demand' && !(o.type === 'attack' && target0 !== G.by)) key = 'refuse';
+  else if (o.type === 'attack' && target0 !== G.by && G.type === 'addressed' && A.kind === 'npc') key = 'protect';
   else if (o.type === 'talk') { key = 'answer'; slots.topic = answer(S); }
   const say = o.type === 'none' ? '' : compose(A, key, slots, S.rand);
   const { type, target, ...params } = o;
   const res = { action: { type, target, ...params }, say, reason: why.filter(([v]) => v > 0).slice(0, 3).map(([, r]) => r).filter((r, i, a) => a.indexOf(r) === i).join('・') || 'なんとなく' };
+  if (key === 'refuse') { // 断るときは、頼みを断った理由そのものを残す
+    const neg = ranked.find((x) => x.o.type === asked)?.why.filter(([v]) => v < 0).slice(0, 2).map(([, r]) => r);
+    res.reason = neg?.length ? neg.join('・') : 'まだ信頼が足りない';
+  }
   // 2手目：呼んでから退く、渡してから離れる等
   if (type === 'call') { const n = ranked.find((x) => ['attack', 'flee', 'hide', 'surrender'].includes(x.o.type)); if (n) res.then = [{ type: n.o.type, target: n.o.target }]; }
   if (type === 'give' && params.gold) res.then = [{ type: 'flee', target }];

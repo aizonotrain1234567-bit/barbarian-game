@@ -68,6 +68,8 @@ export function interpret(text, { act = false, names = {} } = {}) {
   if (command === 'leave' && !feats.threat) add('threat', .3);
   let mention = null, len = 0;
   for (const [name, ref] of Object.entries(names)) if (name.length > len && raw.includes(name)) { mention = { name, ...ref }; len = name.length; }
+  if (/(降伏|降参|武器を(捨て|置|下ろ))(し?ろ|せよ|しなさい|して(くれ|ほしい)?|するんだ|け)([！!。、]|$|さも|でないと)/.test(raw)) { command = 'yield'; delete feats.submit; delete feats.truce; add('threat', .5); }
+  if (/助けて|手を貸/.test(raw)) { add('ally', .75); add('submit', .4); }
   const known = Object.keys(feats).some((k) => k !== 'ask') || command || mention || (feats.ask && raw.length < 40);
   if (!known) add('odd', .55);
   if (/[!！]{1,}/.test(raw)) add('loud', .5);

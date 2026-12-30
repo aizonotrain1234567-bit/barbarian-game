@@ -43,7 +43,7 @@ export function dealDamage(w, src, tgt, raw, o = {}) {
     if (leech && src === own && real > 0) heal(w, own, own, real * leech, true);
   }
   if (!o.dot && o.kb && !tgt.boss && tgt.hp > 0) {
-    const a = own && src ? yawTo(src, tgt) : 0, k = o.kb / Math.max(1, tgt.size ?? 1);
+    const a = own && src ? yawTo(src, tgt) : 0, k = o.kb / Math.max(1, tgt.size ?? 1) * (tgt.act ? .3 : 1); // 予備動作中は踏ん張る（連打で完封できないように）
     tgt.kx = Math.sin(a) * k * 5; tgt.kz = Math.cos(a) * k * 5;
   }
   if (tgt.channel) tgt.channel = null;
@@ -76,16 +76,17 @@ export function applyStatus(w, src, tgt, s, atk) {
   if (s.type === 'stun') { tgt.stunImm = w.time + dur + 4; if (tgt.act && !tgt.boss) tgt.act = null; }
 }
 export function tickStatus(w, e, dt) {
-  for (const k in e.st) {
-    const s = e.st[k];
+  const st = e.st;
+  for (const k in st) {
+    const s = st[k];
     s.t -= dt;
     if ((k === 'poison' || k === 'burn') && (s.tick -= dt) <= 0) {
       s.tick += .5;
       const src = w.get(s.src);
       dealDamage(w, src ?? null, e, s.dps * .5, { dot: true });
-      if (e.dead) return;
+      if (e.dead || e.down || e.st !== st) return;
     }
-    if (s.t <= 0) delete e.st[k];
+    if (s.t <= 0) delete st[k];
   }
   if (e.buffs?.length) { for (const b of e.buffs) b.t -= dt; e.buffs = e.buffs.filter((b) => b.t > 0); }
   if (e.shield && (e.shield.t -= dt) <= 0) e.shield = null;

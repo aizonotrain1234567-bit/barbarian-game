@@ -21,6 +21,10 @@ function affordances(w, me, trig, ppl, objs) {
     if ((foes[0] ?? about).kind !== 'monster' || me.kind === 'npc') add('surrender', from);
     if (pals.length < 6 && ppl.some((p) => p.relation === 'kin' && !p.fighting) || me.kind === 'npc') add('call', from);
   }
+  if (cmd === 'attack' && about && about.relation !== 'foe') { // 「あいつを倒して」：言及された種か、最寄りの敵
+    const g = ppl.filter((p) => p.kind === 'monster' && p.id !== T && p.relation !== 'ally' && (trig.mention?.kind === 'species' ? p.species === trig.mention.id : trig.mention?.kind === 'boss' ? p.boss : p.relation === 'foe'))[0];
+    if (g) { const e = o.find((x) => x.type === 'attack' && x.target === g.id); if (e) e.ordered = true; else add('attack', g.id, { ordered: true }); }
+  }
   if (about) {
     add('observe', about.id); add('truce', about.id); add('leave', about.id); add('threaten', about.id);
     if (about.kind !== 'monster' || me.kind === 'npc') add('ally', about.id, { asked: !!(trig.feats?.ally || cmd === 'follow' || cmd === 'attack' || cmd === 'protect'), against: trig.mention?.kind === 'species' ? trig.mention.id : null });
@@ -77,7 +81,7 @@ export function buildSituation(w, me, trig = {}) {
       traits: me.mind.traits, emotion: Object.fromEntries(Object.entries(me.mind.emo).map(([a, b]) => [a, r2(b)])), goal: me.mind.goal, gold: me.gold ?? 0, items: me.items ?? {} },
     state: { danger: r2(danger), cornered: !!me.cornered && w.time - me.cornered < 4, slower: !!fast && fast.spd > me.spd + .3, inCombat: w.time - (me.fightAt ?? -99) < 4, hungry: !!me.hungry,
       plan: me.plan ? { type: me.plan.type, target: me.plan.target, age: r2(w.time - me.plan.at) } : null, home: r2(me.home ? dist(me, me.home) : 0), floor: me.floor, closing: floorClosed(w, me.floor) },
-    trigger: { type: trig.type ?? 'none', by: trig.by ?? null, text: trig.text ?? null, feats: trig.feats ?? null, command: trig.command ?? null, act: trig.act ?? null, mention: trig.mention ?? null, unknown: !!trig.unknown, about: trig.about ?? null, salience: r2(trig.sal ?? .5) },
+    trigger: { type: trig.type ?? 'none', by: trig.by ?? null, text: trig.text ?? null, feats: trig.feats ?? null, command: trig.command ?? null, act: trig.act ?? null, mention: trig.mention ?? null, unknown: !!trig.unknown, nov: r2(trig.nov ?? 1), about: trig.about ?? null, salience: r2(trig.sal ?? .5) },
     people: ppl, objects: objs,
     memories: me.mind.mem.slice().sort((a, b) => b.t - a.t).slice(0, 7).map((m) => ({ ago: Math.round(w.time - m.t), type: m.type, actor: m.actor, target: m.target ?? null, val: r2(m.val), n: m.n ?? 1, text: m.text })),
     companionSlots: w.companionSlots(), rand: r2(w.rng()),

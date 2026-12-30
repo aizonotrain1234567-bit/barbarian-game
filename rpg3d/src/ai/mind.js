@@ -25,7 +25,7 @@ export function perceive(w, me, ev) {
   const T = me.mind.traits, E = me.mind.emo, A = ev.actor, X = ev.target, tag = ev.tags ?? {};
   const self = X === me, kin = X && !self && (isKin(w, me, X) || stanceOf(w, me, X.id) === 'ally'), foe = X && !self && !kin && isHostile(w, me, X);
   const actorAlly = stanceOf(w, me, A.id) === 'ally', R = rel(me, A.id);
-  let sal = 0, trig = ev.type, val = 0;
+  let sal = 0, trig = ev.type, val = 0, nov = 1;
   const harm = tag.harm ?? 0, help = tag.help ?? 0;
 
   if (ev.type === 'death') {
@@ -45,6 +45,7 @@ export function perceive(w, me, ev) {
   } else if (ev.type === 'speech' || ev.type === 'gesture') {
     const f = ev.interp.feats, heard = self || !X;
     const n = (me.mind.novelty[ev.interp.act ?? ev.type] = (me.mind.novelty[ev.interp.act ?? ev.type] ?? 0) + 1);
+    nov = 1 / Math.sqrt(n);
     if (heard) {
       const c = me.canSpeak || ev.type === 'gesture' ? 1 : .25; // 獣に言葉は届きにくいが、声色と態度は伝わる
       const w1 = (k, v) => (f[k] ?? 0) * v * c / Math.sqrt(n);
@@ -64,12 +65,12 @@ export function perceive(w, me, ev) {
   } else if (ev.type === 'call') {          // 救援要請
     if (isKin(w, me, A) || actorAlly || (isHuman(me) && isHuman(A))) { me.mind.alarm = { foe: X?.id, t: w.time, x: A.x, z: A.z }; sal = .55; trig = 'called'; val = -.2; }
   } else if (ev.type === 'yield') {         // 誰かが降伏した
-    if (self) { sal = .9; trig = 'they_yield'; val = .3; } else if (kin) { E.fear = clamp(E.fear + .25 * (1 - T.brave)); sal = .35; trig = 'kin_yield'; val = -.3; }
+    if (self) { sal = .9; trig = 'they_yield'; val = .3; } else if (isKin(w, me, A)) { E.fear = clamp(E.fear + .25 * (1 - T.brave)); sal = .35; trig = 'kin_yield'; val = -.3; } else if (isHuman(me) && kin) { sal = .4; trig = 'they_yield'; val = .1; }
   } else if (ev.type === 'odd') { E.curiosity = clamp((tag.odd ?? .5) * T.curious); sal = .35 * T.curious; trig = 'odd'; }
   else if (ev.type === 'achieve') { adjust(me, A.id, { trust: .04 }); val = .2; }
 
   if (Math.abs(val) > .15 || sal > .5) remember(w, me, { type: trig, actor: A.id, target: X?.id, val, sal: Math.max(Math.abs(val), sal), text: describe(w, me, ev, trig) });
-  return { sal, trig };
+  return { sal, trig, nov };
 }
 function describe(w, me, ev, trig) {
   const a = nameOf(w, ev.actor.id), x = ev.target === me ? '自分' : ev.target ? nameOf(w, ev.target.id) : '';
