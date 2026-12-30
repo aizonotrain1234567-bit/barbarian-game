@@ -52,7 +52,7 @@ test('命を救われたNPCは恩を覚え、頼みを聞きやすくなる', ()
   const cold = rate([['kai', 3]], ask), warm = rate([['kai', 2.5]], (A) => { const k = A.ms[0]; k.down = 20; k.hp = 0; A.w.rescue(k, A.p); run(A.w, 4); return ask(A); }); assert.ok(warm > cold && warm > .7, `${cold}→${warm}`);
 });
 test('金の要求：払えば手を引き、無視すると襲ってくる', () => {
-  const go = (pay) => { const { w, p, ms: [m] } = arena(9, [['goblin', 4]]); w.ai.local.decide = () => ({ action: { type: 'demand', target: 'player', gold: 20 }, say: '金' }); p.lock = m.id; w.express('やあ'); run(w, .4); assert.equal(m.plan.type, 'demand'); delete w.ai.local.decide; if (pay) w.offer(m.id, { gold: m.plan.gold }); run(w, pay ? 14 : 22); return { w, p, m }; };
+  const go = (pay) => { const { w, p, ms: [m] } = arena(9, [['goblin', 4]]); w.ai.local.decide = () => ({ action: { type: 'demand', target: 'player', gold: 20 }, say: '金' }); p.lock = m.id; w.express('やあ'); run(w, .4); assert.equal(m.plan.type, 'demand'); assert.ok(w.logs.some((l) => l.text.includes('要求されている')), '要求が画面に伝わる'); delete w.ai.local.decide; if (pay) w.offer(m.id, { gold: m.plan.gold }); run(w, pay ? 14 : 22); return { w, p, m }; };
   const a = go(true); assert.equal(a.p.hp, a.p.maxHp); assert.equal(stanceOf(a.w, a.m, 'player'), 'truce'); const b = go(false); assert.ok(b.p.hp < b.p.maxHp);
 });
 test('台詞と行動の一致：承諾の言葉なら必ず同盟、拒絶の言葉なら同盟しない', () => {

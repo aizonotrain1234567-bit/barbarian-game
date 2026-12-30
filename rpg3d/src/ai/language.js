@@ -110,7 +110,7 @@ const L = {
   wait: { rina: ['わかった、ここにいる'], bold: ['うむ、待とう'], soft: ['はい、ここで待っています'], kai: ['へいへい、待ってますよ'], gob: ['お、おう。動かねえよ'], war: ['承知'], fairy: ['まってるー！'], troll: ['マツ'], lord: ['ふん、よかろう'] },
   thanks: { gob: ['た、助かった……恩に着るぜ'], lord: ['礼を言おう、小さき者よ'], war: ['恩は忘れぬ'], troll: ['アリガト'], ghost: ['……あたたかい……'], fairy: ['ありがと、だいすき！'], rina: ['ありがと、助かった！'], kai: ['……借りができちまったな'], bold: ['かたじけない。この恩は必ず'], soft: ['ありがとうございます……本当に'] },
   betray: { kai: ['悪いな。財布は預かっとくぜ'], gob: ['ヒャハ、油断したな！'], lord: ['利用価値は終わりだ'], fairy: ['ひっかかったー！'] },
-  answer: { gob: ['ああ？　{topic}'], lord: ['{topic}'], war: ['{topic}'], troll: ['ウー……{topic}'], ghost: ['……{topic}……'], fairy: ['えへへ、{topic}'], rina: ['{topic}'], kai: ['ふん、{topic}'], bold: ['ふむ。{topic}'], soft: ['えっと、{topic}'] },
+  answer: { gob: ['ああ？　{topic}'], lord: ['{topic}'], war: ['{topic}'], troll: ['ウー……{topic}'], ghost: ['……{topic}……'], fairy: ['えへへ、{topic}'], rina: ['{topic}'], kai: ['ふん、{topic}'], bold: ['ふむ。{topic}'], soft: ['えっと、{topic}'], mira: ['{topic}'], elma: ['{topic}'], pia: ['{topic}'], goln: ['{topic}'], guard: ['{topic}'] },
 };
 const GROWL = { attack: 'グルル……ガウッ！', flee: 'キャイン！', surrender: 'クゥーン……（腹を見せて伏せた）', help: 'アオォーン！', ally: 'クンクン……（隣に寄り添った）', truce: '（牙を収めた）', refuse: 'グルルル！', observe: '……？（首をかしげた）', threaten: 'グルルル……', take: 'ガツガツ……', thanks: '（鼻先をすり寄せた）', leave: '（静かに去っていった）', pursue: 'ガルルッ！', protect: 'ガウッ！（前に立ちはだかった）', wait: '（その場に座った）', hide: '（草むらに伏せた）', lead: '（こちらを振り返りながら歩き出した）', demand: '（前足で荷物を叩いた）' };
 const MUTE = { surrender: '（小さく縮こまった）', ally: '（ぴたりと寄り添ってきた）', observe: '（じっとこちらを見ている）', truce: '（敵意が消えた）', take: '（夢中で食べている）', thanks: '（嬉しそうに揺れた）', wait: '（動きを止めた）', flee: '（慌てて逃げ出した）', threaten: '（体を膨らませて威嚇した）' };

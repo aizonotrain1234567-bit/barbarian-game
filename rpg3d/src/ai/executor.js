@@ -17,7 +17,7 @@ export function startPlan(w, me, plan) {
     case 'attack': case 'pursue': setStance(w, me, t, 'enemy', 60); break;
     case 'truce': setStance(w, me, t, 'truce', 90); pacify(w, me, t); break;
     case 'leave': if (t) setStance(w, me, t, 'truce', 60); break;
-    case 'observe': case 'talk': case 'demand': case 'trade': if (t && stanceOf(w, me, t) !== 'ally') setStance(w, me, t, 'truce', p.type === 'demand' ? 16 : 6); break;
+    case 'observe': case 'talk': case 'demand': case 'trade': if (t && stanceOf(w, me, t) !== 'ally') setStance(w, me, t, 'truce', p.type === 'demand' ? 16 : 6); if (p.type === 'demand' && t === w.player.id) w.log(`${me.name}に${p.gold}Gを要求されている（「話す・動作」から払える）`, 'warn'); break;
     case 'give': if (p.gold && t && stanceOf(w, me, t) !== 'ally') setStance(w, me, t, 'truce', 12); break;
     case 'ally': {
       const L = w.get(t);
@@ -30,7 +30,6 @@ export function startPlan(w, me, plan) {
     case 'surrender': me.kneel = true; w.percept({ type: 'yield', actor: me, target: w.get(t), x: me.x, z: me.z, radius: 16 }); if (t === w.player.id) w.log(`${me.name}が降伏した。見逃すか、討つか、力を借りるか——`, 'item'); break;
     case 'call': remember(w, me, { type: 'self_call', actor: me.id, val: 0, sal: .6, text: '助けを呼んだ' }); w.fx({ type: 'call', id: me.id }); w.percept({ type: 'call', actor: me, target: t ? w.get(t) : null, x: me.x, z: me.z, radius: 30 }); break;
     case 'threaten': w.fx({ type: 'threat', id: me.id }); w.percept({ type: 'menace', actor: me, target: w.get(t), x: me.x, z: me.z, radius: 12, tags: { threat: .5 } }); break;
-    case 'demand': if (t === w.player.id) w.log(`${me.name}に${p.gold}Gを要求されている（「差し出す」で支払い）`, 'warn'); break;
   }
 }
 /** 停戦は個体間の約束。相手に付き従う者へも及ぶ */
