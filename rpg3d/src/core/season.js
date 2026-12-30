@@ -5,10 +5,32 @@ import { gainExp } from './progression.js';
 import { adjust } from './relations.js';
 
 export const elapsedDays = (w) => (w.time - w.monthStart) / TUNING.DAY_SECONDS;
-export const floorClosed = (w, f) => f > 0 && elapsedDays(w) >= SPEC.closeDay(f);
-export const secondsToClose = (w, f) => SPEC.closeDay(f) * TUNING.DAY_SECONDS - (w.time - w.monthStart);
+/** 節目から始めた月は、始めた階層を1番目として数える。第1階層から始めた月は確定仕様の式そのまま。月末より後にはならない */
+export const closeDayOf = (w, f) => Math.min(SPEC.closeDay(Math.max(1, f - w.startFloor + 1)), TUNING.MONTH_DAYS);
+/** 始めた階層より手前は、その月は閉じている */
+export const floorClosed = (w, f) => f > 0 && (f < w.startFloor || elapsedDays(w) >= closeDayOf(w, f));
+/** 街の門は、最初の階層が閉じる日（どこから始めても7日目）に閉まる */
+export const gateClosed = (w) => elapsedDays(w) >= SPEC.closeDay(1);
+/** 選べる開始階層。到達した最深階層から決まるので、別の記録は持たない */
+export function startFloors(w) {
+  const L = [1]; for (let f = 1 + TUNING.MILESTONE; f <= Math.min(w.player.maxFloor ?? 1, SPEC.IMPLEMENTED_FLOORS); f += TUNING.MILESTONE) L.push(f);
+  return L;
+}
+export const isMilestone = (f) => f > 1 && (f - 1) % TUNING.MILESTONE === 0;
+export const nextMilestone = (f) => f - ((f - 1) % TUNING.MILESTONE) + TUNING.MILESTONE;
+/** 門から迷宮に入る。入った時点でその月の開始階層が決まる */
+export function enterDungeon(w, f = 1) {
+  if (w.player.floor !== 0 || gateClosed(w) || !startFloors(w).includes(f)) return false;
+  w.startFloor = f;
+  for (let i = 1; i < f; i++) w.floors[i].closed = true;
+  for (const n of w.npcs) if (n.adventurer && n.floor > 0 && n.floor < f) w.placeNpc(n, f, 'entry'); // 競う相手も同じ節目に集まる
+  w.enterFloor(f, 'entry');
+  return true;
+}
+export const secondsToClose = (w, f) => closeDayOf(w, f) * TUNING.DAY_SECONDS - (w.time - w.monthStart);
 
 export function newMonth(w, first) {
+  w.startFloor = 1;
   if (!first) { w.month++; w.monthStart += TUNING.MONTH_DAYS * TUNING.DAY_SECONDS; if (w.time < w.monthStart) w.time = w.monthStart; }
   for (let f = 1; f <= SPEC.IMPLEMENTED_FLOORS; f++) {
     const map = w.mapOf(f);
@@ -79,6 +101,8 @@ export function usePortal(w, who) {
 
 // 冒険者の予定表（日）。プレイヤーが出遅れると先を越される。
 export const NPC_SCHEDULE = { 1: [2.6, 3.9, 5.1, 6.1], 2: [6.9, 7.6, 8.4, 9.1], 3: [10.1, 11.0, 11.8, 12.4] };
+/** 節目から始めた月も、同じ調子で競ってくる */
+export const scheduleOf = (w, f) => { const k = Math.max(1, f - w.startFloor + 1); return NPC_SCHEDULE[k] ?? NPC_SCHEDULE[3].map((d) => d + 3 * (k - 3)); };
 export const NPC_LEADS = ['rina', 'bold', 'sia', 'kai'];
 
 /** 1時間ごとの粗い進行。プレイヤーと同じ階層にいる者は実体で動くため対象外。 */
@@ -89,7 +113,7 @@ function hourly(w) {
     if (F.closed || w.player.floor === f) continue;
     const here = w.npcs.filter((n) => n.floor === f && !n.dead && n.adventurer);
     if (!here.length) continue;
-    const leads = here.filter((n) => NPC_LEADS.includes(n.id)), sch = NPC_SCHEDULE[f];
+    const leads = here.filter((n) => NPC_LEADS.includes(n.id)), sch = scheduleOf(w, f);
     if (leads.length) {
       Object.keys(F.seals).forEach((id, i) => { if (!F.seals[id] && d > sch[i] && w.rng() < .25) activateSeal(w, f, id, w.rng.pick(leads)); });
       if (!F.portal && d > sch[3] && w.rng() < .3) openPortal(w, f, leads.find((n) => n.id === 'rina') ?? leads[0]);

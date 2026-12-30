@@ -20,6 +20,7 @@ export const SPEC = Object.freeze({
 export const TUNING = {
   DAY_SECONDS: 360,          // ゲーム内1日 = 実時間6分
   MONTH_DAYS: 30,
+  MILESTONE: 5,              // 節目の間隔。第1・6・11…階層に一度着けば、翌月からそこで始められる（8以下にすること。9階層目は31日目で月に収まらない）
   CONTRIB_THRESHOLD: 0.2,    // 総貢献度の20%以上でEXP・魂の判定対象
   CONTRIB_HEAL: 0.5,
   CONTRIB_TANK: 0.35,

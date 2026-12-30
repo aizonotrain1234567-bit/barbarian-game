@@ -5,7 +5,7 @@ import { actTick, fightTick, heal, stat } from './combat.js';
 import { isHostile, isHuman, setStance, spec, stanceOf } from './relations.js';
 import { decay, onHurt } from '../ai/mind.js';
 import { resumeFollow, runPlan, startPlan, workAt } from '../ai/executor.js';
-import { NPC_LEADS, NPC_SCHEDULE, elapsedDays, sealsDone, sealsNeeded, usePortal } from './season.js';
+import { NPC_LEADS, elapsedDays, scheduleOf, sealsDone, sealsNeeded, usePortal } from './season.js';
 import { ADVENTURERS } from '../data/npcs.js';
 
 export function tickMonster(w, m, dt) {
@@ -107,7 +107,7 @@ function adventurer(w, n, dt) {
     if (hp < .3 || (n.merchant && hp < .9)) { startPlan(w, n, { type: 'flee', target: f.id, reason: '傷が深い' }); n.rest = true; return; }
     n.lastTarget = f.id; fightTick(w, n, f, dt); return;
   }
-  const P = w.map.poi, F = w.floors[n.floor], day = elapsedDays(w), sch = NPC_SCHEDULE[n.floor];
+  const P = w.map.poi, F = w.floors[n.floor], day = elapsedDays(w), sch = scheduleOf(w, n.floor);
   if (!F) { wander(w, n, n.home, 6, dt); return; }
   if (w.time - (n.hurtAt ?? -99) > 5) heal(w, null, n, n.maxHp * .025 * dt, true);
   if (n.rest) { if (hp > .9) n.rest = false; const c = P.camp2 && dist(n, P.camp2) < dist(n, P.camp) ? P.camp2 : P.camp; if (dist(n, c) > 5) w.steer(n, c.x + (n.home.x % 3), c.z + 2, n.spd, dt); return; }

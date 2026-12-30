@@ -6,7 +6,7 @@ import { GameMap } from './map.js';
 import { angDiff, clamp, dist, mulberry32, yawTo } from './rng.js';
 import { applyStatus, cast, dealDamage, heal, stat, tickMotion, tickProjectiles, tickStatus, unstack } from './combat.js';
 import { contributionShare, derive, rewardKill, tickPending } from './progression.js';
-import { activateSeal, floorClosed, newMonth, openPortal, sealsDone, sealsNeeded, skipTime, tickSeason, usePortal, elapsedDays } from './season.js';
+import { activateSeal, enterDungeon, floorClosed, gateClosed, isMilestone, newMonth, openPortal, sealsDone, sealsNeeded, skipTime, startFloors, tickSeason, usePortal, elapsedDays } from './season.js';
 import { adjust, canStrike, isHostile, isHuman, setStance, spec, stanceOf, surrendered, tribeMood } from './relations.js';
 import { createMind, onHurt, perceive } from '../ai/mind.js';
 import { Director, playerExpress } from '../ai/director.js';
@@ -20,7 +20,7 @@ export const GEAR_MAX = 10;
 
 export class World {
   constructor({ seed = 1, director } = {}) {
-    this.rng = mulberry32(seed); this.time = 0; this.month = 1; this.monthStart = 0; this.lastHour = 0;
+    this.rng = mulberry32(seed); this.time = 0; this.month = 1; this.startFloor = 1; this.monthStart = 0; this.lastHour = 0;
     this.ids = 0; this.events = []; this.logs = []; this.timers = []; this.projs = []; this.zones = []; this.drops = [];
     this.floors = {}; this.tribes = {}; this.ents = []; this.byId = new Map(); this.grid = new Map();
     this.ai = director ?? new Director();
@@ -135,6 +135,7 @@ export class World {
     if (F) for (const slot of this.map.spawnSlots) if ((F.slots[slot.id] ?? 0) <= this.time) this.#spawn(slot);
     this.#rebuild();
     this.fx({ type: 'floor', floor: f, from });
+    if (f > (p.maxFloor ?? 0) && isMilestone(f)) { this.log(`節目の第${f}階層に到達した。来月からここで始められる`, 'great'); this.fx({ type: 'milestone', floor: f }); }
     if (f > 0) { p.maxFloor = Math.max(p.maxFloor ?? 0, f); p.found[f] ??= {}; p.explored[f] ??= []; }
     this.log(this.map.def.name, 'great');
   }
@@ -329,13 +330,13 @@ export class World {
     const add = (o, x, z, r, label, kind) => { const d = Math.hypot(x - p.x, z - p.z); if (d < r) c.push({ d, label, kind, o }); };
     for (const n of this.ents) if (n.kind === 'npc' && !n.dead) n.down ? add(n, n.x, n.z, 3, `${n.name}を助け起こす（回復薬）`, 'rescue') : add(n, n.x, n.z, 3.2, n.shop || n.merchant ? `${n.name}（${n.job}）と話す・取引` : `${n.name}と話す`, 'talk');
     for (const d of this.drops) add(d, d.x, d.z, 2, `${d.name}を拾う`, 'pick');
-    if (f === 0) { const g = this.map.poi.gate; add(g, g.x, g.z, 6, floorClosed(this, 1) ? 'ダンジョン門（今月は閉鎖済み）' : 'ダンジョンへ入る（閉鎖まで街には戻れない）', 'gate'); }
+    if (f === 0) { const g = this.map.poi.gate; add(g, g.x, g.z, 6, gateClosed(this) ? 'ダンジョン門（今月は閉鎖済み）' : 'ダンジョンへ入る（閉鎖まで街には戻れない）', 'gate'); }
     if (F) {
       for (const q of this.map.pois) if (q.kind === 'seal' && !F.seals[q.id]) add(q, q.x, q.z, 3.4, `${q.name}を起動`, 'seal');
       for (const h of this.map.chests) if (!F.chests[h.id]) add(h, h.x, h.z, 2.6, '宝箱を開ける', 'chest');
       for (const q of this.map.pois) if (q.kind === 'camp') add(q, q.x, q.z, 3.2, '野営地で武具を鍛える・調合する', 'camp');
       const q = this.map.poi.portal; add(q, q.x, q.z, 3.8, F.portal ? (f < SPEC.IMPLEMENTED_FLOORS ? `第${f + 1}階層へ進む` : 'ポータル（第四階層は準備中）') : sealsDone(this, f) < sealsNeeded(this, f) ? `封印されている（${sealsDone(this, f)}/${sealsNeeded(this, f)}）` : 'ポータルを開放する', 'portal');
-      if (f > 1) { const e = this.map.poi.entry; add(e, e.x, e.z, 3, floorClosed(this, f - 1) ? `第${f - 1}階層は閉鎖済み` : `第${f - 1}階層へ戻る`, 'back'); }
+      if (f > this.startFloor) { const e = this.map.poi.entry; add(e, e.x, e.z, 3, floorClosed(this, f - 1) ? `第${f - 1}階層は閉鎖済み` : `第${f - 1}階層へ戻る`, 'back'); }
     }
     return c.sort((a, b) => a.d - b.d || 0)[0] ?? null;
   }
@@ -345,7 +346,7 @@ export class World {
     const i = this.interactable(); if (!i) return null;
     const f = p.floor, F = this.floors[f];
     switch (i.kind) {
-      case 'gate': if (floorClosed(this, 1)) this.log('今月の第一階層は閉鎖済み。宿で次の開催を待とう', 'warn'); else this.enterFloor(1, 'entry'); break;
+      case 'gate': if (gateClosed(this)) this.log('今月の門は閉まっている。宿で次の開催を待とう', 'warn'); else if (startFloors(this).length > 1) this.fx({ type: 'chooseStart' }); else enterDungeon(this, 1); break;
       case 'seal': this.channel = { kind: 'seal', id: i.o.id, t: 0, need: TUNING.SEAL_CHANNEL, label: '封印碑を起動中' }; break;
       case 'camp': this.fx({ type: 'openShop', id: 'camp' }); break;
       case 'chest': this.#openChest(i.o); break;

@@ -3,7 +3,7 @@ import { SPEC, TUNING, HOUR } from '../core/config.js';
 import { SPECIES, STATUS_NAMES } from '../data/species.js';
 import { ITEMS } from '../data/npcs.js';
 import { isHostile, stanceOf } from '../core/relations.js';
-import { floorClosed, sealsDone, sealsNeeded, secondsToClose } from '../core/season.js';
+import { gateClosed, sealsDone, sealsNeeded, secondsToClose } from '../core/season.js';
 import { ACT } from './text.js';
 
 export const clock = (s) => { const m = Math.max(0, Math.floor(s / 60)); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : m >= 1 ? `${m}分${String(Math.floor(s % 60)).padStart(2, '0')}秒` : `${Math.max(0, Math.floor(s))}秒`; };
@@ -44,7 +44,7 @@ export class Hud {
     this.soulBtn.hidden = !p.pending.length; if (p.pending.length) set(this.soulBtn, `保留中の魂 ${p.pending.length} — 残り${clock(Math.min(...p.pending.map((s) => s.until)) - t)}`);
     // 階層・日数・閉鎖
     const d = Math.floor(w.days), f = p.floor; set(this.place, w.map.def.name); set(this.day, `第${w.month}月 ${d + 1}日目・${phase(w.days % 1)}`);
-    const left = f ? secondsToClose(w, f) : 0; set(this.closeT, f ? `閉鎖まで ${(left / TUNING.DAY_SECONDS).toFixed(1)}日・${clock(left)}` : floorClosed(w, 1) ? '第一階層は閉鎖済み' : `第一階層の閉鎖まで ${(secondsToClose(w, 1) / TUNING.DAY_SECONDS).toFixed(1)}日`); cls(this.closeT, 'soon', f && left < 6 * HOUR());
+    const left = f ? secondsToClose(w, f) : 0; set(this.closeT, f ? `閉鎖まで ${(left / TUNING.DAY_SECONDS).toFixed(1)}日・${clock(left)}` : gateClosed(w) ? '迷宮の門は閉鎖済み' : `迷宮の門が閉まるまで ${(secondsToClose(w, 1) / TUNING.DAY_SECONDS).toFixed(1)}日`); cls(this.closeT, 'soon', f && left < 6 * HOUR());
     set(this.goal, goal.text);
     // 注目対象
     const T = this.focus(w); this.tgt.hidden = !T;

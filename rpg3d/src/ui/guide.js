@@ -1,11 +1,11 @@
 // 次に何をすればよいか（目的・目印）と、行動した時だけ消える短い手引き
-import { floorClosed, sealsDone, sealsNeeded } from '../core/season.js';
+import { gateClosed, sealsDone, sealsNeeded } from '../core/season.js';
 import { SPEC } from '../core/config.js';
 import { SPECIES } from '../data/species.js';
 export function objective(w) {
   const p = w.player, f = p.floor, m = w.map, d = (q) => Math.hypot(q.x - p.x, q.z - p.z), marks = []; let text = '';
   for (const c of w.companions()) if (d(c) > 25) marks.push({ x: c.x, z: c.z, name: c.name, kind: 'ally' });
-  if (!f) { if (floorClosed(w, 1)) text = '今月の挑戦は終了。宿屋ミラに話し、次の開催まで休む'; else { const g = m.poi.gate; text = '準備を整え、ダンジョン門から第一階層へ'; marks.unshift({ ...g, name: 'ダンジョン門' }); } if (floorClosed(w, 1)) { const i = w.get('mira'); if (i) marks.unshift({ x: i.x, z: i.z, name: '宿屋ミラ' }); } return { text, marks }; }
+  if (!f) { if (gateClosed(w)) text = '今月の挑戦は終了。宿屋ミラに話し、次の開催まで休む'; else { const g = m.poi.gate; text = '準備を整え、ダンジョン門から迷宮へ'; marks.unshift({ ...g, name: 'ダンジョン門' }); } if (gateClosed(w)) { const i = w.get('mira'); if (i) marks.unshift({ x: i.x, z: i.z, name: '宿屋ミラ' }); } return { text, marks }; }
   const F = w.floors[f], n = sealsDone(w, f), N = sealsNeeded(w, f), P = m.poi.portal, fd = p.found[f] ?? {};
   if (!F.portal && n < N) { const L = m.pois.filter((q) => q.kind === 'seal' && !F.seals[q.id]).sort((a, b) => d(a) - d(b)); text = `封印碑を起動する（${n}/${N}）`; const s = L[0]; marks.unshift({ x: s.x, z: s.z, name: fd[s.id] ? s.name : '封印碑の気配', vague: !fd[s.id] }); }
   else if (!F.portal) { const b = w.ents.find((e) => e.boss && !e.dead); text = b ? `${SPECIES[b.species].name}の守るポータルを開放する` : 'ポータルを開放する'; marks.unshift({ x: P.x, z: P.z, name: 'ポータル' }); }

@@ -6,7 +6,7 @@ import { RIGS } from './cameras.js';
 import { MAT, merge } from './geo.js';
 import { SPECIES } from '../data/species.js';
 import { isHostile, stanceOf } from '../core/relations.js';
-import { sealsDone, sealsNeeded } from '../core/season.js';
+import { gateClosed, sealsDone, sealsNeeded } from '../core/season.js';
 import { hash2, lerp } from '../core/rng.js';
 
 export const QUALITY = { low: { px: .8, shadow: 0, view: 45, tuft: false }, mid: { px: 1.25, shadow: 1024, view: 62, tuft: true }, high: { px: 2, shadow: 2048, view: 80, tuft: true } };
@@ -112,7 +112,7 @@ export class Renderer {
     let best = null, bd = 900; for (const q of this.map.pois) { const m = this.poiMesh[q.id]; if (!m) continue;
       if (q.kind === 'seal') { const on = F?.seals[q.id], ch = w.channel?.id === q.id; m.material.color.set(on ? 0x7ff0ff : ch ? 0xffe090 : 0x59626c); }
       else if (q.kind === 'camp') { m.scale.set(1, .85 + Math.sin(t * 13) * .12 + Math.sin(t * 7.3) * .1, 1); m.rotation.y = t * 2; const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; best = q; } }
-      else { const open = q.kind === 'gate' ? !(w.days >= 7) : q.kind === 'entry' ? w.player.floor > 1 && !w.floors[w.player.floor - 1].closed : F?.portal, ready = q.kind === 'portal' && F && sealsDone(w, p.floor) >= sealsNeeded(w, p.floor); m.material.color.set(open ? 0x66c8ff : ready ? 0xffc060 : 0x1c2430); m.material.opacity = open ? .72 + Math.sin(t * 3) * .14 : ready ? .5 + Math.sin(t * 5) * .2 : .5; } }
+      else { const open = q.kind === 'gate' ? !gateClosed(w) : q.kind === 'entry' ? w.player.floor > w.startFloor && !w.floors[w.player.floor - 1].closed : F?.portal, ready = q.kind === 'portal' && F && sealsDone(w, p.floor) >= sealsNeeded(w, p.floor); m.material.color.set(open ? 0x66c8ff : ready ? 0xffc060 : 0x1c2430); m.material.opacity = open ? .72 + Math.sin(t * 3) * .14 : ready ? .5 + Math.sin(t * 5) * .2 : .5; } }
     if (best) { this.lamp.position.set(best.x, this.map.heightAt(best.x, best.z) + 1.7, best.z); this.lamp.intensity = 26 + Math.sin(t * 11) * 4; } else this.lamp.intensity = 0;
     if (F) for (const c of this.map.chests) { const m = this.chestMesh[c.id]; if (m) m.visible = !F.chests[c.id]; }
   }

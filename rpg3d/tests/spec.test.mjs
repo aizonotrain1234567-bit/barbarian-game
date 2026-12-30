@@ -5,7 +5,7 @@ import { World } from '../src/core/world.js';
 import { SPEC, TUNING, HOUR } from '../src/core/config.js';
 import { SPECIES, SPECIES_BY_FLOOR, RESONANCE } from '../src/data/species.js';
 import { contributionShare, derive, dropSoul, gainExp, rewardKill, soulChance, swapSoul } from '../src/core/progression.js';
-import { activateSeal, floorClosed, openPortal, usePortal } from '../src/core/season.js';
+import { activateSeal, closeDayOf, enterDungeon, floorClosed, gateClosed, startFloors, scheduleOf, openPortal, usePortal } from '../src/core/season.js';
 import { dealDamage } from '../src/core/combat.js';
 import { serialize, restore } from '../src/core/save.js';
 import { GameMap } from '../src/core/map.js';
@@ -93,4 +93,19 @@ test('ボスの傷：倒れて挑み直すと傷と貢献度の半分が残る�
 });
 test('大型の魔物がプレイヤーの真上に居座らない（跳びかかりの着地後）', async () => {
   const { arena } = await import('../tools/scenarios.mjs'); for (const s of ['goblinking', 'flamedragon']) { const { w, p, ms: [m] } = arena(3, [[s, 5]]); m.x = p.x; m.z = p.z; let n = 0; for (let i = 0; i < 20; i++) { p.hp = p.maxHp = 1e6; w.step(1 / 30, { mx: 0, mz: 0 }); n = Math.hypot(m.x - p.x, m.z - p.z); } assert.ok(n > (m.r + p.r) * .8, `${s} ${n}`); }
+});
+test('節目：到達した節目から翌月始められ、閉鎖日は開始階層から数える', () => {
+  const keep = TUNING.MILESTONE, D = TUNING.DAY_SECONDS; assert.equal(keep, 5); assert.ok(SPEC.closeDay(keep) <= TUNING.MONTH_DAYS);
+  try {
+    TUNING.MILESTONE = 2; const w = new World({ seed: 4 }), p = w.player; assert.deepEqual(startFloors(w), [1]); assert.equal(enterDungeon(w, 3), false, '未到達の節目は選べない');
+    assert.equal(enterDungeon(w, 1), true); assert.deepEqual([1, 2, 3].map((f) => closeDayOf(w, f)), [7, 10, 13], '第1階層からは確定仕様の式そのまま'); assert.equal(enterDungeon(w, 1), false, '迷宮の中からは入り直せない');
+    w.enterFloor(3, 'entry'); assert.equal(w.events.filter((e) => e.type === 'milestone').length, 1); w.enterFloor(3, 'entry'); assert.equal(w.events.filter((e) => e.type === 'milestone').length, 1, '知らせは一度だけ'); w.time = 13 * D; w.step(); assert.equal(p.floor, 0); assert.ok(gateClosed(w)); assert.equal(enterDungeon(w, 3), false, '門が閉じた月は入れない');
+    w.rest('month'); assert.equal(w.startFloor, 1); assert.deepEqual(startFloors(w), [1, 3]); const npcs = w.npcs.filter((n) => n.adventurer); assert.ok(npcs.every((n) => n.floor === 1));
+    assert.equal(enterDungeon(w, 3), true); assert.equal(p.floor, 3); assert.equal(closeDayOf(w, 3), 7); assert.ok(floorClosed(w, 1) && floorClosed(w, 2) && !floorClosed(w, 3)); assert.ok(npcs.every((n) => n.floor === 3), '競争相手も同じ節目に集まる'); assert.deepEqual(scheduleOf(w, 3), [2.6, 3.9, 5.1, 6.1]);
+    const e = w.map.poi.entry; p.x = e.x; p.z = e.z; w.step(); assert.notEqual(w.interactable()?.kind, 'back', '手前の階層には戻れない');
+    w.time = w.monthStart + 7 * D; w.step(); assert.equal(p.floor, 0, '7日目に帰還'); w.rest('month'); assert.equal(enterDungeon(w, 1), true, '節目があっても最初から選べる'); assert.ok(!floorClosed(w, 2));
+  } finally { TUNING.MILESTONE = keep; }
+});
+test('節目：100階層を仮定しても、どの階層も月内に閉じ、節目5つ先まで届く', () => {
+  for (let s = 1; s <= 96; s += TUNING.MILESTONE) { const w = { startFloor: s }; for (let k = 0; k <= TUNING.MILESTONE; k++) assert.equal(closeDayOf(w, s + k), 7 + 3 * k); assert.ok(closeDayOf(w, s + 20) <= TUNING.MONTH_DAYS); }
 });
