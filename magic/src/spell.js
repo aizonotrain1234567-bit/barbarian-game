@@ -27,7 +27,7 @@ export const DO = {
 const PAUSE = { gather: .55, shatter: .25, form: .5, move: .4, launch: .5, harden: .45, burst: .3, raise: .5, quake: .4, push: .35, wave: .6, pour: .5, earth: .6, shape: .6, self: .1, when: .1, wait: .4 }; export const MAX_STEPS = 14;
 export function cleanStep(s, el = 'rock', deep = false) { if (!s || typeof s !== 'object' || !Object.hasOwn(DO, s.do) || !ONLY[el].includes(s.do)) return null; const a = DO[s.do](s, el, deep); return a && { do: s.do, ...a, then: num(s.then, PAUSE[s.do], 0, 3) }; }
 const str = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
-export const cleanHead = (h) => ({ name: str(h?.name, 16), read: str(h?.read, 80), miss: str(h?.miss, 80) });
+export const cleanHead = (h) => ({ name: str(h?.name, 16), read: str(h?.read, 80), miss: str(h?.miss, 80), ...(h?.no ? { no: str(h.no, 60) || '呪文に聞こえなかった' } : {}) });
 export function cleanSpell(o, el = o?.el === 'water' ? 'water' : 'rock') { const steps = (Array.isArray(o?.steps) ? o.steps : []).map((s) => cleanStep(s, el)).filter(Boolean).slice(0, MAX_STEPS); return steps.length ? { el, ...cleanHead(o), chant: str(o.chant, 200), steps } : null; }
 /** 魔力。AIは決められない */
 export function cost(s, held = 0) {
@@ -36,8 +36,8 @@ export function cost(s, held = 0) {
 }
 /** 流れてくる文字から、書き終わった行だけを取り出す。1行＝1動作なので、全文を待たずに発動を始められる */
 export function reader(el = 'rock') {
-  let used = 0, head = null, n = 0;
-  const eat = (line) => { const t = line.trim().replace(/,$/, ''); if (t[0] !== '{') return []; let o; try { o = JSON.parse(t); } catch { return []; } if (Array.isArray(o.steps) && !o.do) { const s = cleanSpell(o, el); if (!s) return []; const out = []; if (!head) out.push({ head: head = cleanHead(s) }); for (const st of s.steps) if (n++ < MAX_STEPS) out.push({ step: st }); return out; } if (!o.do) { if (head) return []; return [{ head: head = cleanHead(o) }]; } const s = cleanStep(o, el); return s && n++ < MAX_STEPS ? [{ step: s }] : []; };
+  let used = 0, head = null, n = 0, no = false;
+  const eat = (line) => { if (no) return []; const t = line.trim().replace(/,$/, ''); if (t[0] !== '{') return []; let o; try { o = JSON.parse(t); } catch { return []; } if (Array.isArray(o.steps) && !o.do) { const s = cleanSpell(o, el); if (!s) return []; const out = []; if (!head) out.push({ head: head = cleanHead(s) }); for (const st of s.steps) if (n++ < MAX_STEPS) out.push({ step: st }); return out; } if (!o.do) { if (head) return []; if (o.no) no = true; return [{ head: head = cleanHead(o) }]; } const s = cleanStep(o, el); return s && n++ < MAX_STEPS ? [{ step: s }] : []; };
   return { push(all, end) { const out = []; let i; while ((i = all.indexOf('\n', used)) >= 0) { out.push(...eat(all.slice(used, i))); used = i + 1; } if (end) { out.push(...eat(all.slice(used))); used = all.length; if (!n) { const a = all.indexOf('{'), b = all.lastIndexOf('}'); if (a >= 0 && b > a) out.push(...eat(all.slice(a, b + 1).replace(/\n/g, ' '))); } } return out; } };
 }
 const T = { // 岩と水で違う言い回し
@@ -49,6 +49,10 @@ const T = { // 岩と水で違う言い回し
 {"do":"pour","at":"aim|front|self|enemy","radius":2-14,"amount":-4..4,"rain":bool} その場所に水をamount[m]の深さだけ注ぐ。負なら吸い上げる・水を割る。水は本当に低い方へ流れる。rain:trueなら雨で、radiusは22まで` } };
 export const prompt = (el) => { const q = T[el], w = el === 'water'; return `あなたは3Dアクションゲームの「${q.who}」の呪文を読み取る翻訳機。唱えられた言葉から、唱えた人が本当に欲しい効果（見た目と働きの両方）を読み取り、下の動作の並びに直す。唱えた人は「自分の発想が、そのまま形になった」と感じたい。無難にまとめず、言葉の個性を見た目と動きに出す。返事はJSONを1行に1つ。説明文やコードの囲みは書かない。
 
+最初に、これが呪文かどうかを決める。呪文＝「何かを起こしたい・出したい・変えたい・こうなりたい」という望みが読み取れる言葉。
+・呪文ではない：感想、独り言、雑談、あいさつ、質問、ただの相づち、意味の通らない言葉、聞き間違いで望みが分からない言葉（「今日のラーメンうまかったな」「あーねむい」「これどうやるの」「えっと、あの」）。無理に岩や水の話へこじつけない。この時は次の1行だけを返して終わる：{"no":"呪文でないと思った訳（20字以内）"}
+・呪文である：望みがあれば、どんなに突飛でも、ふざけていても、短くても呪文（「かき氷食べたい」「重力を逆さにしろ」「壁」「やばい守って」「どっか行け」）。言い間違いや誤変換があっても、望みが読み取れれば呪文。
+呪文なら、次の形で返す。
 1行目：{"name":"技名（漢字かな8字以内）","read":"何を望んだと読んだか（30字以内）","miss":"どうしても表せなかった部分（30字以内。無ければ省く。助言や注意は書かない）"}
 2行目から：動作を1行に1つ、順番に。1〜10行。書いた行から順に発動するので、望みをかなえる動作を先に、飾りは後に。短く。
 
